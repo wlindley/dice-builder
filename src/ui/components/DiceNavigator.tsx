@@ -1,0 +1,136 @@
+import { useState } from 'react';
+import { type DiceProject, resolveDieConfig } from '../../project';
+import { type ShapeId, defaultShapeRegistry } from '../../shapes';
+import { getDieFaceDescriptors, stepFaceIndex } from '../faceSummary';
+
+export interface DiceNavigatorProps {
+  readonly project: DiceProject;
+  readonly activeDieId: string;
+  readonly selectedFaceIndex: number | null;
+  readonly onSelectDie: (dieId: string) => void;
+  readonly onAddDie: (shapeId: ShapeId) => void;
+  readonly onRemoveDie: (dieId: string) => void;
+  readonly onSelectFace: (faceIndex: number | null) => void;
+}
+
+export function DiceNavigator(props: DiceNavigatorProps) {
+  const {
+    project,
+    activeDieId,
+    selectedFaceIndex,
+    onSelectDie,
+    onAddDie,
+    onRemoveDie,
+    onSelectFace,
+  } = props;
+  const shapes = defaultShapeRegistry.all;
+  const [newShapeId, setNewShapeId] = useState<ShapeId>(shapes[0]?.id ?? 'd20-icosa');
+  const faces = getDieFaceDescriptors(project, activeDieId);
+  const canRemove = project.dice.length > 1;
+
+  return (
+    <aside className="sidebar-left" aria-label="Dice and face navigator">
+      <section>
+        <h2 className="section-head">Dice in Set ({project.dice.length})</h2>
+        <div className="die-list">
+          {project.dice.map((die) => {
+            const resolved = resolveDieConfig(project, die.id);
+            const active = die.id === activeDieId;
+            return (
+              <div className="die-row" key={die.id}>
+                <button
+                  type="button"
+                  className={`die-item${active ? ' active' : ''}`}
+                  aria-pressed={active}
+                  onClick={() => onSelectDie(die.id)}
+                >
+                  <span>{die.label || die.id}</span>
+                  <span className="die-meta">{resolved.effectiveSizeMm.toFixed(1)} mm</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-xs"
+                  disabled={!canRemove}
+                  aria-label={`Remove ${die.label || die.id}`}
+                  title={canRemove ? 'Remove die' : 'At least one die is required'}
+                  onClick={() => onRemoveDie(die.id)}
+                >
+                  ×
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="add-die-row">
+          <select
+            aria-label="Shape to add"
+            className="select"
+            value={newShapeId}
+            onChange={(e) => setNewShapeId(e.target.value)}
+          >
+            {shapes.map((shape) => (
+              <option key={shape.id} value={shape.id}>
+                {shape.displayName}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="btn" onClick={() => onAddDie(newShapeId)}>
+            + Add Die
+          </button>
+        </div>
+      </section>
+
+      <hr className="divider" />
+
+      <section>
+        <h2 className="section-head">Faces (1..{faces.length})</h2>
+        <div className="face-nav-actions">
+          <button
+            type="button"
+            className="btn btn-xs"
+            disabled={faces.length === 0}
+            onClick={() => onSelectFace(stepFaceIndex(selectedFaceIndex, faces.length, -1))}
+          >
+            ← Prev
+          </button>
+          <button
+            type="button"
+            className="btn btn-xs"
+            disabled={faces.length === 0}
+            onClick={() => onSelectFace(stepFaceIndex(selectedFaceIndex, faces.length, 1))}
+          >
+            Next →
+          </button>
+          <button
+            type="button"
+            className="btn btn-xs"
+            disabled={selectedFaceIndex === null}
+            onClick={() => onSelectFace(null)}
+          >
+            Free Orbit
+          </button>
+        </div>
+
+        <div className="face-grid">
+          {faces.map((face) => {
+            const active = selectedFaceIndex === face.faceIndex;
+            return (
+              <button
+                key={face.faceIndex}
+                type="button"
+                className={`face-chip${active ? ' active' : ''}`}
+                aria-pressed={active}
+                title={`Face ${face.faceIndex + 1}: ${face.displayLabel}${face.hasOverride ? ' (overridden)' : ''}`}
+                onClick={() => onSelectFace(face.faceIndex)}
+              >
+                {face.displayLabel}
+                {face.hasOverride ? '*' : ''}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    </aside>
+  );
+}
