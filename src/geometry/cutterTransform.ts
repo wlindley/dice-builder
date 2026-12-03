@@ -1,0 +1,113 @@
+import type { Manifold, ManifoldToplevel, Mat4 } from 'manifold-3d';
+import type { FaceFrame } from '../math';
+import {
+  type DiceProject,
+  type ResolvedFaceConfig,
+  resolveFaceConfig,
+} from '../project';
+import type {
+  FaceSlotSpec,
+  FaceSpec,
+  PolyhedronSpec,
+  ShapeRegistry,
+} from '../shapes';
+import { buildEngravingCutter } from './engravingBuilder';
+import type { DieBuildOptions, FontResolver } from './types';
+
+const DEG_TO_RAD = Math.PI / 180;
+
+/** Composes local slot rotation/anchor + face offset/rotation into a 3D face-frame Mat4. */
+export function composeSlotTransform(
+  frame: FaceFrame,
+  slot: FaceSlotSpec,
+  faceConfig: ResolvedFaceConfig,
+): Mat4 {
+  const rad = (slot.rotationDeg + faceConfig.rotationDeg) * DEG_TO_RAD;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const tx = slot.anchor2D.x + faceConfig.offsetXMm;
+  const ty = slot.anchor2D.y + faceConfig.offsetYMm;
+
+  const u = frame.uAxis;
+  const v = frame.vAxis;
+  const n = frame.normal;
+  const col0 = u.scale(c).add(v.scale(s));
+  const col1 = u.scale(-s).add(v.scale(c));
+  const col3 = frame.origin.add(u.scale(tx)).add(v.scale(ty));
+
+  return [
+    col0.x, col0.y, col0.z, 0,
+    col1.x, col1.y, col1.z, 0,
+    n.x, n.y, n.z, 0,
+    col3.x, col3.y, col3.z, 1,
+  ];
+}
+
+function buildSlotCutter(
+  wasm: ManifoldToplevel,
+  project: DiceProject,
+  dieId: string,
+  faceSpec: FaceSpec,
+  slot: FaceSlotSpec,
+  resolveFont: FontResolver,
+  options: DieBuildOptions,
+  registry: ShapeRegistry,
+): Manifold | null {
+  const faceConfig = resolveFaceConfig(project, dieId, faceSpec.faceIndex, slot.defaultValue, registry);
+  const font = resolveFont(faceConfig.fontRef);
+  const artwork = font.buildTextArtwork({
+    text: faceConfig.text,
+    targetHeightMm: slot.maxRadiusMm * 2 * faceConfig.scale,
+    letterSpacingEm: faceConfig.letterSpacingEm,
+    twoDigitScale: faceConfig.twoDigitScale,
+    indicator: faceConfig.indicator69,
+    showIndicator: faceConfig.showIndicator69,
+    quality: options.quality,
+  });
+  const localCutter = buildEngravingCutter(
+    wasm,
+    artwork,
+    faceConfig.depthMm,
+    faceConfig.draftAngleDeg,
+    options.quality,
+  );
+  if (!localCutter) {
+    return null;
+  }
+  try {
+    return localCutter.transform(composeSlotTransform(faceSpec.frame, slot, faceConfig));
+  } finally {
+    localCutter.delete();
+  }
+}
+
+/** Builds and transforms engraving cutters for every non-blank slot of a die. */
+export function buildAllCutters(
+  wasm: ManifoldToplevel,
+  project: DiceProject,
+  dieId: string,
+  spec: PolyhedronSpec,
+  resolveFont: FontResolver,
+  options: DieBuildOptions,
+  registry: ShapeRegistry,
+): Manifold[] {
+  const cutters: Manifold[] = [];
+  try {
+    for (const faceSpec of spec.faces) {
+      for (const slot of faceSpec.slots) {
+        const cutter = buildSlotCutter(
+          wasm, project, dieId, faceSpec, slot, resolveFont, options, registry,
+        );
+        if (cutter) {
+          cutters.push(cutter);
+        }
+      }
+    }
+    return cutters;
+  } catch (err) {
+    for (const c of cutters) {
+      c.delete();
+    }
+    throw err;
+  }
+}
