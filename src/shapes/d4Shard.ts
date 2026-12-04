@@ -123,6 +123,7 @@ export class D4ShardShape implements DieShape {
       vertices,
       faces: buildShardFaces(vertices),
       printTipVertexIndex: 0,
+      vertexGroups: vertices.map((_, i) => (i === 0 ? 'bottom-tip' : i === 1 ? 'top-tip' : 'shoulder')),
     });
   }
 }

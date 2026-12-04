@@ -127,6 +127,7 @@ export class D4TetraShape implements DieShape {
       sizeMm,
       vertices,
       faces,
+      vertexGroups: vertices.map(() => 'tip'),
     });
   }
 }

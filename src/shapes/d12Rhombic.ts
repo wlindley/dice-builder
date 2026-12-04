@@ -96,15 +96,25 @@ export class D12RhombicShape implements DieShape {
     const vertices = createRhombicVertices(scale);
     const targetDot = 2 * scale;
 
-    return buildPolyhedronSpec({
+    const spec = buildPolyhedronSpec({
       shapeId: this.id,
       sizeMm,
       vertices,
-      faces: RHOMBIC_FACES.map((spec) => ({
-        vertexIndices: orderRhombusCcw(vertices, spec.normal, targetDot),
-        defaultValue: spec.label,
+      vertexGroups: vertices.map((_, i) => (i < 8 ? '3-way-corner' : '4-way-point')),
+      faces: RHOMBIC_FACES.map((face) => ({
+        vertexIndices: orderRhombusCcw(vertices, face.normal, targetDot),
+        defaultValue: face.label,
         hintUp: HINT_UP,
       })),
     });
+    // Cone apex at degree-4 vertices exceeds 90 deg even though rhombus edge angles are ~70.5 deg.
+    return {
+      ...spec,
+      vertices: Object.freeze(
+        spec.vertices.map((v) =>
+          v.group === '4-way-point' && v.minEdgeAngleDeg <= 90 ? { ...v, isAcuteTip: true } : v,
+        ),
+      ),
+    };
   }
 }

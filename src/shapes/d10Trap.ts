@@ -10,35 +10,24 @@ const STEP_72_RAD = (2 * Math.PI) / 5;
 const OFFSET_36_RAD = Math.PI / 5;
 
 const STRETCH_PARAM_SPEC: ShapeParameterSpec = Object.freeze({
-  key: 'stretch',
-  label: 'Pole Stretch',
-  min: 0.75,
-  max: 1.35,
-  step: 0.05,
-  defaultValue: 1.0,
-  unit: 'x',
+  key: 'stretch', label: 'Pole Stretch', min: 0.75, max: 1.35, step: 0.05, defaultValue: 1.0, unit: 'x',
 });
 
 const TRAP_PRESETS: readonly NumberingPreset[] = Object.freeze([
-  {
-    id: 'standard',
-    label: 'Standard',
-    description: 'Odd faces on upper half, even faces on lower half, opposite faces paired.',
-  },
+  { id: 'standard', label: 'Standard', description: 'Odd faces on upper half, even faces on lower half, opposite faces paired.' },
 ]);
 
 const D100_PRESETS: readonly NumberingPreset[] = Object.freeze([
-  {
-    id: 'standard',
-    label: 'Standard (Vertical)',
-    description: 'Upright percentile labels oriented vertically relative to the kite.',
-  },
-  {
-    id: 'vertical',
-    label: 'Rotated (Horizontal)',
-    description: 'Percentile labels rotated 90° parallel to the kite long axis.',
-  },
+  { id: 'standard', label: 'Standard (Vertical)', description: 'Upright percentile labels oriented vertically relative to the kite.' },
+  { id: 'vertical', label: 'Rotated (Horizontal)', description: 'Percentile labels rotated 90° parallel to the kite long axis.' },
+  { id: 'vertical-inverted', label: 'Rotated (Inverted Horizontal)', description: 'Percentile labels rotated -90° (inverted horizontal) relative to the kite.' },
 ]);
+
+const PRESET_ROTATION_DEG: Readonly<Record<string, number>> = {
+  standard: 0,
+  vertical: 90,
+  'vertical-inverted': -90,
+};
 
 // Upper half odd (1, 7, 3, 9, 5) and lower half even positioned so opposite faces sum to 9.
 const D10_UPPER_LABELS = ['1', '7', '3', '9', '5'] as const;
@@ -110,7 +99,14 @@ function buildTrapezohedronSpec(
     ...buildHalfKites(vertices, upperLabels, true, defaultRotationDeg),
     ...buildHalfKites(vertices, lowerLabels, false, defaultRotationDeg),
   ];
-  return buildPolyhedronSpec({ shapeId, sizeMm, vertices, faces, printTipVertexIndex: 0 });
+  return buildPolyhedronSpec({
+    shapeId,
+    sizeMm,
+    vertices,
+    faces,
+    printTipVertexIndex: 0,
+    vertexGroups: vertices.map((_, i) => (i < 2 ? 'pole' : 'equator')),
+  });
 }
 
 abstract class BaseTrapezohedronShape implements DieShape {
@@ -135,7 +131,7 @@ abstract class BaseTrapezohedronShape implements DieShape {
     validateSizeMm(sizeMm);
     const presetId = resolveLayoutPresetId(this.layoutPresets, layoutPresetId);
     const stretch = resolveParamValue(STRETCH_PARAM_SPEC, params);
-    const defaultRotationDeg = presetId === 'vertical' ? 90 : 0;
+    const defaultRotationDeg = PRESET_ROTATION_DEG[presetId] ?? 0;
     return buildTrapezohedronSpec(
       this.id, sizeMm, stretch, this.upperLabels, this.lowerLabels, defaultRotationDeg,
     );

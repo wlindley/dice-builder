@@ -135,6 +135,7 @@ abstract class BaseCrystalPrismShape implements DieShape {
       vertices,
       faces: buildCrystalFaces(this.faceCount, this.sideLabels),
       printTipVertexIndex: 0,
+      vertexGroups: vertices.map((_, i) => (i < 2 ? 'pole' : 'shoulder')),
     });
   }
 }
