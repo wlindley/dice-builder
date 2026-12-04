@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { computeDefaultOrbitPose, syncCameraForModeSwitch } from './cameraFraming';
 import { computeBoundingRadius, computeFaceNormalPose } from './cameraMath';
 import { createCameraTween } from './cameraTween';
 import { buildFaceGuideGroup, disposeGuideGroup } from './guideMesh';
-import {
-  buildCrispBufferGeometry,
-  computeDefaultOrbitPose,
-  syncCameraForModeSwitch,
-} from './sceneBuilder';
+import { buildCrispBufferGeometry } from './sceneBuilder';
 import type { DiceViewportProps } from './types';
 import { ViewportHud } from './ViewportHud';
 import { ViewportRuntime } from './viewportRuntime';
@@ -16,12 +13,14 @@ import { ViewportRuntime } from './viewportRuntime';
 export function DiceViewport(props: DiceViewportProps) {
   const {
     buildResult,
+    pointCut,
     isBuilding,
     buildError,
     selectedFaceIndex,
+    selectedFaceLabel,
     onSelectFace,
     orthographic,
-    onToggleOrthographic,
+    onSetOrthographic,
     showGuides,
     onToggleGuides,
   } = props;
@@ -31,6 +30,9 @@ export function DiceViewport(props: DiceViewportProps) {
   const hasFramedRef = useRef(false);
   const latestRef = useRef({ buildResult, selectedFaceIndex, onSelectFace });
   latestRef.current = { buildResult, selectedFaceIndex, onSelectFace };
+
+  const dieId = buildResult?.dieId ?? null;
+  const shapeId = buildResult?.spec.shapeId ?? null;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -55,7 +57,11 @@ export function DiceViewport(props: DiceViewportProps) {
       runtime.rig.dieMesh.visible = false;
       return;
     }
-    runtime.rig.dieMesh.geometry = buildCrispBufferGeometry(buildResult.mesh);
+    runtime.rig.dieMesh.geometry = buildCrispBufferGeometry(
+      buildResult.mesh,
+      buildResult.spec,
+      pointCut,
+    );
     runtime.rig.dieMesh.visible = true;
     runtime.rig.grid.position.y = buildResult.mesh.bounds.min.y - 1.5;
 
@@ -70,7 +76,7 @@ export function DiceViewport(props: DiceViewportProps) {
         performance.now(),
       );
     }
-  }, [buildResult]);
+  }, [buildResult, pointCut]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
@@ -85,12 +91,14 @@ export function DiceViewport(props: DiceViewportProps) {
     runtime.controls.update();
   }, [orthographic]);
 
+  // Snap only when selection or active die identity changes so slider drags keep camera steady.
   useEffect(() => {
     const runtime = runtimeRef.current;
-    if (!runtime || !buildResult || selectedFaceIndex === null) return;
-    const face = buildResult.spec.faces.find((f) => f.faceIndex === selectedFaceIndex);
+    const currentBuild = latestRef.current.buildResult;
+    if (!runtime || !currentBuild || selectedFaceIndex === null) return;
+    const face = currentBuild.spec.faces.find((f) => f.faceIndex === selectedFaceIndex);
     if (!face) return;
-    const pose = computeFaceNormalPose(face, computeBoundingRadius(buildResult.spec));
+    const pose = computeFaceNormalPose(face, computeBoundingRadius(currentBuild.spec));
     runtime.tween = createCameraTween(
       runtime.activeCamera,
       runtime.controls,
@@ -98,7 +106,7 @@ export function DiceViewport(props: DiceViewportProps) {
       pose,
       performance.now(),
     );
-  }, [buildResult, selectedFaceIndex]);
+  }, [selectedFaceIndex, dieId, shapeId]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
@@ -134,11 +142,12 @@ export function DiceViewport(props: DiceViewportProps) {
         isBuilding={isBuilding}
         buildError={buildError}
         selectedFaceIndex={selectedFaceIndex}
+        selectedFaceLabel={selectedFaceLabel}
         orthographic={orthographic}
         showGuides={showGuides}
         onResetOrbit={handleResetOrbit}
         onClearFaceSnap={() => onSelectFace(null)}
-        onToggleOrthographic={onToggleOrthographic}
+        onSetOrthographic={onSetOrthographic}
         onToggleGuides={onToggleGuides}
       />
     </div>

@@ -7,15 +7,12 @@ import {
   createSingleDieProject,
   createStandardSetProject,
   removeDieFromProject,
+  resolveDieConfig,
 } from '../project';
 import { type ShapeId, defaultShapeRegistry } from '../shapes';
-import {
-  BrowserProjectFilePort,
-  IndexedDbAutoSavePort,
-  ProjectSession,
-} from '../storage';
+import { BrowserProjectFilePort, IndexedDbAutoSavePort, ProjectSession } from '../storage';
 import type { NewTemplateKind } from './components/Toolbar';
-import { createUniqueDieId } from './faceSummary';
+import { createUniqueDieId, getDieFaceDescriptors } from './faceSummary';
 import { useWorkerPreview, useWorkspaceShortcuts } from './useWorkspaceEffects';
 
 export type InspectorTab = 'set' | 'die' | 'face';
@@ -40,6 +37,11 @@ export function useProjectController() {
   const project = history.current;
   const activeDie = project.dice.find((d) => d.id === activeDieId) ?? project.dice[0]!;
   const isDirty = saveRevision >= 0 && session.isDirty(project);
+  const faceDescriptors = getDieFaceDescriptors(project, activeDie.id);
+  const activePointCut = resolveDieConfig(project, activeDie.id).pointCut;
+  const selectedFaceLabel = selectedFaceIndex === null
+    ? null
+    : (faceDescriptors.find((f) => f.faceIndex === selectedFaceIndex)?.displayLabel ?? null);
 
   const preview = useWorkerPreview(project, activeDie.id, session, setAppError);
 
@@ -51,9 +53,7 @@ export function useProjectController() {
       setActiveDieId(restored.dice[0]?.id ?? '');
       setSelectedFaceIndex(null);
     });
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [session]);
 
   const commitProject = useCallback((next: DiceProject) => {
@@ -147,7 +147,7 @@ export function useProjectController() {
   const redo = useCallback(() => setHistory((h) => h.redo()), []);
 
   useWorkspaceShortcuts({
-    shapeId: activeDie.shapeId,
+    orderedFaceIndices: faceDescriptors.map((f) => f.faceIndex),
     selectedFaceIndex,
     disabled: exportOpen,
     onUndo: undo,
@@ -157,8 +157,8 @@ export function useProjectController() {
   });
 
   return {
-    project, activeDie, activeDieId, selectedFaceIndex, inspectorTab, setInspectorTab,
-    orthographic, toggleOrthographic: () => setOrthographic((v) => !v),
+    project, activeDie, activeDieId, activePointCut, selectedFaceIndex, selectedFaceLabel,
+    inspectorTab, setInspectorTab, orthographic, setOrthographic,
     showGuides, toggleGuides: () => setShowGuides((v) => !v),
     exportOpen, setExportOpen, ...preview,
     appError, clearAppError: () => setAppError(null),

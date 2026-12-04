@@ -11,6 +11,6 @@ Provides the thin React 19 CAD-studio presentation layer for Dice Builder:
 ## Developer / Maintainer Notes
 
 - **Thin UI boundary**: All domain state, undo/redo (`ProjectHistory`), persistence (`ProjectSession`), geometry worker orchestration (`WorkerGeometryClient`), and mesh serialization (`src/export`) live in lower-level domain modules.
-- **Line-count discipline**: UI components and hooks are decomposed into focused files (`<= 175` lines each) with reusable `FieldControls.tsx`, `faceSummary.ts`, `exportRunner.ts`, `useProjectController.ts`, and `useWorkspaceEffects.ts`.
+- **Line-count discipline**: UI components and hooks are decomposed into focused files (`<= 175` lines each) with reusable `FieldControls.tsx`, `faceSummary.ts`, `previewScheduler.ts`, `exportRunner.ts`, `useProjectController.ts`, and `useWorkspaceEffects.ts`.
 - **Viewport boundary**: `App.tsx` integrates `./viewport` solely via the `DiceViewport` / `DiceViewportProps` contract.
 - **Web platform conventions**: Uses native `<dialog>` via `showModal()`/`close()`, `color-scheme: dark light` with `light-dark()` + `prefers-color-scheme` fallback, and `accent-color` for native form inputs.

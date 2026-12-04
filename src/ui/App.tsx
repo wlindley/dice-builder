@@ -66,10 +66,12 @@ export function App() {
             buildResult={c.buildResult}
             isBuilding={c.isBuilding}
             buildError={c.buildError}
+            pointCut={c.activePointCut}
             selectedFaceIndex={c.selectedFaceIndex}
+            selectedFaceLabel={c.selectedFaceLabel}
             onSelectFace={c.selectFace}
             orthographic={c.orthographic}
-            onToggleOrthographic={c.toggleOrthographic}
+            onSetOrthographic={c.setOrthographic}
             showGuides={c.showGuides}
             onToggleGuides={c.toggleGuides}
           />
