@@ -6,6 +6,7 @@ import {
   buildCrispBufferGeometry,
   createViewportSceneRig,
   updateCameraKeyLight,
+  updateDiePreviewMesh,
 } from './sceneBuilder';
 
 describe('sceneBuilder', () => {
@@ -80,5 +81,31 @@ describe('sceneBuilder', () => {
     expect(toLight.dot(toCam)).toBeGreaterThan(0);
     expect(toLight.length()).toBeCloseTo(30, 4);
     expect(rig.cameraKeyLight.target.position.equals(target)).toBe(true);
+  });
+
+  it('switches dieMesh between cavity vertex colors and uniform matte resin', () => {
+    const rig = createViewportSceneRig(1);
+    const spec = new D6CubeShape().build(16);
+    const mesh = {
+      positions: new Float32Array([-1, -1, 8, 1, -1, 8, 0, 1, 8]),
+      indices: new Uint32Array([0, 1, 2]),
+      triangleCount: 1,
+      volumeMm3: 1,
+      bounds: new BoundingBox3D(new Vec3(-1, -1, 8), new Vec3(1, 1, 8)),
+    };
+
+    updateDiePreviewMesh(rig.dieMesh, mesh, spec, undefined, false);
+    expect(rig.dieMesh.visible).toBe(true);
+    expect(rig.dieMesh.material.vertexColors).toBe(false);
+    expect(rig.dieMesh.material.color.r).toBeCloseTo(0.84, 4);
+    expect(rig.dieMesh.material.color.g).toBeCloseTo(0.81, 4);
+    expect(rig.dieMesh.material.color.b).toBeCloseTo(0.76, 4);
+    expect(rig.dieMesh.geometry.getAttribute('color')).toBeUndefined();
+
+    updateDiePreviewMesh(rig.dieMesh, mesh, spec, undefined, true);
+    expect(rig.dieMesh.material.vertexColors).toBe(true);
+    expect(rig.dieMesh.material.color.getHex()).toBe(0xffffff);
+    expect(rig.dieMesh.geometry.getAttribute('color')).toBeDefined();
+    rig.dieMesh.geometry.dispose();
   });
 });

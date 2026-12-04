@@ -7,6 +7,7 @@ import { buildCavityVertexColors } from './cavityShading';
 const CAMERA_NEAR_MM = 0.1;
 const CAMERA_FAR_MM = 500;
 const SCENE_BG_COLOR = 0x0f172a;
+const UNIFORM_RESIN_RGB: readonly [number, number, number] = [0.84, 0.81, 0.76];
 
 /** Studio cameras, lighting, grid, and mesh container managed by DiceViewport. */
 export interface ViewportSceneRig {
@@ -145,4 +146,30 @@ export function buildCrispBufferGeometry(
   }
   crisp.computeBoundingSphere();
   return crisp;
+}
+
+/** Updates `dieMesh` geometry and material for cavity-shaded master or uniform resin preview. */
+export function updateDiePreviewMesh(
+  dieMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>,
+  mesh: IndexedMesh,
+  spec: PolyhedronSpec,
+  pointCut: PointCutConfig | undefined,
+  useCavityShading: boolean,
+): void {
+  dieMesh.geometry.dispose();
+  dieMesh.geometry = buildCrispBufferGeometry(
+    mesh,
+    useCavityShading ? spec : undefined,
+    useCavityShading ? pointCut : undefined,
+  );
+  if (dieMesh.material.vertexColors !== useCavityShading) {
+    dieMesh.material.vertexColors = useCavityShading;
+    dieMesh.material.needsUpdate = true;
+  }
+  if (useCavityShading) {
+    dieMesh.material.color.setHex(0xffffff);
+  } else {
+    dieMesh.material.color.setRGB(...UNIFORM_RESIN_RGB);
+  }
+  dieMesh.visible = true;
 }
