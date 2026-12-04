@@ -13,8 +13,8 @@ Import all public APIs from `./geometry`:
   - `buildHalfSpaceBody(wasm, halfSpaces, insetMm, boundExtentMm)` — intersects inward-offset half-space planes from a bounding cube.
   - `applyChamferEdges(wasm, body, spec, widthMm, insetMm)` — bevels shared polyhedron edges with flat chamfer planes.
   - `buildRoundedBody(wasm, spec, radiusMm, segments, insetMm)` — computes a Fibonacci-sphere Minkowski hull around an inset core polyhedron while preserving exact outer face-to-face dimensions.
-- **Fin Supports (`finSupports.ts`)**:
-  - `buildFinSupports(wasm, spec, config, minDieZ?)` — generates unioned SLA support fins beneath downward-facing `spec.finEdges` in `printOrientation`, extending every fin bottom flat down to `plateZ = lowestDieZ - max(0, finDepthMm)`.
+- **Fin Supports (`finSupports.ts`, `supportAttachments.ts`)**:
+  - `buildFinSupports(wasm, spec, config, minDieZ?)` — generates unioned SLA support fins beneath downward-facing `spec.finEdges` in `printOrientation`, an optional vertical tapered pin under the lowest tip (`bottomTipSupport: 'tapered-pin'`), and an optional chamfered build-plate raft pad (`baseRaftEnabled`), all terminating flat on `plateZ = lowestDieZ - max(0, finDepthMm)`.
 - **Engraving Builder (`engravingBuilder.ts`)**:
   - `buildEngravingCutter(wasm, artwork, depthMm, draftAngleDeg, quality)` — extrudes 2D glyph artwork (`z in [-depthMm, +0.05]`), using stepped inward `CrossSection.offset` slices when `draftAngleDeg > 0`.
 - **Die Builder & Validation (`dieBuilder.ts`, `meshValidation.ts`)**:

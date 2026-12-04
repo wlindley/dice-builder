@@ -2,42 +2,47 @@ import type { Manifold, ManifoldToplevel, Vec3 as ManifoldVec3 } from 'manifold-
 import { type Quaternion, Vec3 } from '../math';
 import type { FinSupportConfig } from '../project';
 import type { EdgeSegment, PolyhedronSpec } from '../shapes';
+import {
+  EMBED_UP_MM,
+  type Point2D,
+  buildBaseRaftPad,
+  buildBottomTaperedPin,
+  findLowestTipXY,
+} from './supportAttachments';
 
-const EMBED_UP_MM = 0.15;
 const MIN_FIN_LENGTH_MM = 0.5;
 const MAX_CLEARANCE_FRACTION = 0.25;
 const MIN_FIN_HEIGHT_EPS_MM = 0.05;
+
+interface FinBuildResult {
+  readonly manifold: Manifold;
+  readonly baseCorners: readonly Point2D[];
+}
 
 function toManifoldVec3(v: Vec3): ManifoldVec3 {
   return [v.x, v.y, v.z];
 }
 
-function computeLowestDieZ(spec: PolyhedronSpec): number {
-  let minZ = Infinity;
-  for (const v of spec.vertices) {
-    const z = spec.printOrientation.rotateVec3(v.position).z;
-    if (z < minZ) minZ = z;
-  }
-  return minZ;
+function buildFinFootprint(
+  a: Vec3,
+  b: Vec3,
+  finThicknessMm: number,
+): readonly [Vec3, Vec3, Vec3, Vec3] {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const horizLen = Math.hypot(dx, dy);
+  const perp = horizLen > 1e-6 ? new Vec3(-dy / horizLen, dx / horizLen, 0) : new Vec3(1, 0, 0);
+  const offset = perp.scale(finThicknessMm * 0.5);
+  return [a.add(offset), a.sub(offset), b.add(offset), b.sub(offset)];
 }
 
 function buildFinPrismPoints(
   a: Vec3,
   b: Vec3,
+  corners: readonly [Vec3, Vec3, Vec3, Vec3],
   plateZ: number,
-  config: FinSupportConfig,
 ): ManifoldVec3[] {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const horizLen = Math.hypot(dx, dy);
-  const perp = horizLen > 1e-6 ? new Vec3(-dy / horizLen, dx / horizLen, 0) : new Vec3(1, 0, 0);
-  const offset = perp.scale(config.finThicknessMm * 0.5);
-
-  const aPlus = a.add(offset);
-  const aMinus = a.sub(offset);
-  const bPlus = b.add(offset);
-  const bMinus = b.sub(offset);
-
+  const [aPlus, aMinus, bPlus, bMinus] = corners;
   return [
     toManifoldVec3(new Vec3(aPlus.x, aPlus.y, a.z + EMBED_UP_MM)),
     toManifoldVec3(new Vec3(aMinus.x, aMinus.y, a.z + EMBED_UP_MM)),
@@ -56,7 +61,7 @@ function buildSingleFin(
   orientation: Quaternion,
   plateZ: number,
   config: FinSupportConfig,
-): Manifold | null {
+): FinBuildResult | null {
   const p0 = orientation.rotateVec3(edge.start);
   const p1 = orientation.rotateVec3(edge.end);
   const delta = p1.sub(p0);
@@ -73,15 +78,16 @@ function buildSingleFin(
     return null;
   }
 
-  const fin = wasm.Manifold.hull(buildFinPrismPoints(a, b, plateZ, config));
+  const corners = buildFinFootprint(a, b, config.finThicknessMm);
+  const fin = wasm.Manifold.hull(buildFinPrismPoints(a, b, corners, plateZ));
   if (fin.status() !== 'NoError' || fin.isEmpty() || fin.volume() <= 0) {
     fin.delete();
     return null;
   }
-  return fin;
+  return { manifold: fin, baseCorners: corners.map((c) => ({ x: c.x, y: c.y })) };
 }
 
-/** Builds SLA print-support fins extending down to a flat build-plate plane beneath downward-facing edges. */
+/** Builds SLA print-support fins, optional bottom tapered pin, and optional build-plate raft pad. */
 export function buildFinSupports(
   wasm: ManifoldToplevel,
   spec: PolyhedronSpec,
@@ -97,20 +103,31 @@ export function buildFinSupports(
   ) {
     return null;
   }
-  const lowestDieZ =
-    minDieZ !== undefined && Number.isFinite(minDieZ) ? minDieZ : computeLowestDieZ(spec);
+  const tip = findLowestTipXY(spec);
+  const lowestDieZ = minDieZ !== undefined && Number.isFinite(minDieZ) ? minDieZ : tip.minVertexZ;
   const plateZ = lowestDieZ - Math.max(0, config.finDepthMm);
 
-  const fins: Manifold[] = [];
+  const parts: Manifold[] = [];
+  const basePoints: Point2D[] = [];
   try {
     for (const edge of spec.finEdges) {
       const fin = buildSingleFin(wasm, edge, spec.printOrientation, plateZ, config);
-      if (fin) fins.push(fin);
+      if (!fin) continue;
+      parts.push(fin.manifold);
+      basePoints.push(...fin.baseCorners);
     }
-    if (fins.length === 0) return null;
-    if (fins.length === 1) return fins.pop()!;
-    return wasm.Manifold.union(fins);
+    const pin = buildBottomTaperedPin(wasm, tip.x, tip.y, lowestDieZ, plateZ, config);
+    if (pin) {
+      parts.push(pin.manifold);
+      basePoints.push(...pin.baseCircle);
+    }
+    const raft = buildBaseRaftPad(wasm, basePoints, plateZ, config);
+    if (raft) parts.push(raft);
+
+    if (parts.length === 0) return null;
+    if (parts.length === 1) return parts.pop()!;
+    return wasm.Manifold.union(parts);
   } finally {
-    for (const fin of fins) fin.delete();
+    for (const part of parts) part.delete();
   }
 }

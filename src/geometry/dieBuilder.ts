@@ -114,7 +114,7 @@ export function buildDieMesh(
   const isBlank = options.mode === 'blank';
   const body = buildPolyhedronBody(
     wasm, spec, resolvedDie.pointCut, resolvedDie.edgeProfile,
-    isBlank ? resolvedDie.blankWallThicknessMm : 0,
+    isBlank ? resolvedDie.effectiveBlankWallThicknessMm : 0,
   );
 
   let engraved: Manifold;
