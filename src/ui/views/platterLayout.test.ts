@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { computeBuildPlateOffsets } from '../../export';
 import { BoundingBox3D, Vec3 } from '../../math';
 import {
   computePlatterPositions,
+  mapBuildPlateOffsetToYUp,
   type PlatterLayoutItem,
   rotateBoundsPrintToYUp,
 } from './platterLayout';
@@ -142,5 +144,26 @@ describe('rotateBoundsPrintToYUp', () => {
     expect(pos.y).toBe(0);
     expect(worldBox(yUp, pos).min.y).toBe(0);
     expect(worldBox(yUp, pos).center.z).toBeCloseTo(0, 6);
+  });
+
+  it('maps computeBuildPlateOffsets (ox, oy, oz) to Three.js (ox, oz, -oy) with y = 0 and 4mm gaps', () => {
+    const zUpItems = [
+      { id: 'd4', bounds: new BoundingBox3D(new Vec3(-9, -7, 0), new Vec3(9, 8, 19)) },
+      { id: 'd6', bounds: new BoundingBox3D(new Vec3(-8, -8, 0), new Vec3(8, 8, 22)) },
+      { id: 'd8', bounds: new BoundingBox3D(new Vec3(-8.5, -8.5, 0), new Vec3(8.5, 8.5, 20)) },
+      { id: 'd10', bounds: new BoundingBox3D(new Vec3(-9, -9, 0), new Vec3(9, 9, 20)) },
+      { id: 'd100', bounds: new BoundingBox3D(new Vec3(-9, -9, 0), new Vec3(9, 9, 20)) },
+      { id: 'd12', bounds: new BoundingBox3D(new Vec3(-10, -10, 0), new Vec3(10, 10, 24)) },
+      { id: 'd20', bounds: new BoundingBox3D(new Vec3(-11, -11, 0), new Vec3(11, 11, 26)) },
+    ];
+    const plateOffsets = computeBuildPlateOffsets(zUpItems);
+    const placedYUp = zUpItems.map((item) => {
+      const o = plateOffsets.get(item.id)!;
+      const threePos = mapBuildPlateOffsetToYUp(o);
+      expect(threePos).toEqual(new Vec3(o.x, o.z, -o.y));
+      return worldBox(rotateBoundsPrintToYUp(item.bounds), threePos);
+    });
+    for (const box of placedYUp) expect(box.min.y).toBeCloseTo(0, 6);
+    assertNonOverlappingXZ(placedYUp, 4);
   });
 });
