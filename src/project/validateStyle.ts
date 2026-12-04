@@ -1,19 +1,22 @@
-import type { EdgeProfile, PointCutConfig } from '../shapes';
 import { findBuiltinSymbol, type Indicator69Config } from '../vector';
 import type {
   FaceContent,
-  FinSupportConfig,
   FontRef,
   PrintabilityThresholds,
   StyleConfig,
 } from './types';
+import {
+  validateEdgeProfile,
+  validateFinSupports,
+  validatePartialFinSupports,
+  validatePointCut,
+} from './validateGeometryStyle';
 import {
   type FieldValidator,
   asBoolean,
   asEnum,
   asFiniteNumber,
   asNonEmptyString,
-  asNonEmptyStringArray,
   asNonNegativeNumber,
   asPositiveNumber,
   asRangeNumber,
@@ -22,9 +25,16 @@ import {
   pickValidatedFields,
 } from './validatePrimitives';
 
+export {
+  validateEdgeProfile,
+  validateFinSupports,
+  validatePartialFinSupports,
+  validatePointCut,
+};
+
 const INDICATOR_STYLES = ['none', 'dot', 'underline'] as const;
 const INDICATOR_PLACEMENTS = ['below', 'bottom-right'] as const;
-const POINT_CUT_SCOPES = ['all', 'acute-tips-only', 'by-angle', 'by-group'] as const;
+const BLANK_FIT_MODES = ['snug', 'custom'] as const;
 
 const PARTIAL_INDICATOR_SPECS: ReadonlyArray<readonly [string, FieldValidator]> = [
   ['style', (v, p) => asEnum(v, INDICATOR_STYLES, p)],
@@ -33,13 +43,6 @@ const PARTIAL_INDICATOR_SPECS: ReadonlyArray<readonly [string, FieldValidator]> 
   ['widthMm', asPositiveNumber],
   ['offsetMm', asNonNegativeNumber],
   ['applyToD6D8', asBoolean],
-];
-
-const PARTIAL_FIN_SPECS: ReadonlyArray<readonly [string, FieldValidator]> = [
-  ['enabled', asBoolean],
-  ['finDepthMm', asNonNegativeNumber],
-  ['finThicknessMm', asPositiveNumber],
-  ['tipClearanceMm', asNonNegativeNumber],
 ];
 
 export function validateFontRef(value: unknown, path: string): FontRef {
@@ -69,37 +72,6 @@ export function validateFaceContent(value: unknown, path: string): FaceContent {
   throw new Error(`${path}.kind must be "number", "text", "symbol", "svg", or "blank"`);
 }
 
-export function validateEdgeProfile(value: unknown, path: string): EdgeProfile {
-  const obj = asRecord(value, path);
-  if (obj['kind'] === 'sharp') return { kind: 'sharp' };
-  if (obj['kind'] === 'chamfer') return { kind: 'chamfer', widthMm: asPositiveNumber(obj['widthMm'], `${path}.widthMm`) };
-  if (obj['kind'] === 'round') {
-    const segments = asFiniteNumber(obj['segments'], `${path}.segments`);
-    if (!Number.isInteger(segments) || segments < 1) throw new Error(`${path}.segments must be an integer >= 1`);
-    return { kind: 'round', radiusMm: asPositiveNumber(obj['radiusMm'], `${path}.radiusMm`), segments };
-  }
-  throw new Error(`${path}.kind must be "sharp", "chamfer", or "round"`);
-}
-
-export function validatePointCut(value: unknown, path: string): PointCutConfig {
-  const obj = asRecord(value, path);
-  if (obj['kind'] === 'none') return { kind: 'none' };
-  if (obj['kind'] === 'flat') {
-    const scope = asEnum(obj['scope'], POINT_CUT_SCOPES, `${path}.scope`);
-    const cutDepthMm = asPositiveNumber(obj['cutDepthMm'], `${path}.cutDepthMm`);
-    const maxAngle = obj['maxApexAngleDeg'];
-    const rawGroups = obj['groups'];
-    return {
-      kind: 'flat',
-      cutDepthMm,
-      scope,
-      ...(maxAngle !== undefined ? { maxApexAngleDeg: asRangeNumber(maxAngle, 1e-6, 179.999999, `${path}.maxApexAngleDeg`) } : {}),
-      ...(rawGroups !== undefined ? { groups: asNonEmptyStringArray(rawGroups, `${path}.groups`) } : {}),
-    };
-  }
-  throw new Error(`${path}.kind must be "none" or "flat"`);
-}
-
 export function validateIndicator69(value: unknown, path: string): Indicator69Config {
   const obj = asRecord(value, path);
   return {
@@ -117,20 +89,6 @@ export function validatePartialIndicator69(
   path: string,
 ): Partial<Indicator69Config> {
   return pickValidatedFields(asRecord(value, path), path, PARTIAL_INDICATOR_SPECS);
-}
-
-export function validateFinSupports(value: unknown, path: string): FinSupportConfig {
-  const obj = asRecord(value, path);
-  return {
-    enabled: asBoolean(obj['enabled'], `${path}.enabled`),
-    finDepthMm: asNonNegativeNumber(obj['finDepthMm'], `${path}.finDepthMm`),
-    finThicknessMm: asPositiveNumber(obj['finThicknessMm'], `${path}.finThicknessMm`),
-    tipClearanceMm: asNonNegativeNumber(obj['tipClearanceMm'], `${path}.tipClearanceMm`),
-  };
-}
-
-export function validatePartialFinSupports(value: unknown, path: string): Partial<FinSupportConfig> {
-  return pickValidatedFields(asRecord(value, path), path, PARTIAL_FIN_SPECS);
 }
 
 export function validatePrintability(value: unknown, path: string): PrintabilityThresholds {
@@ -158,6 +116,15 @@ export function validateStyleConfig(value: unknown): StyleConfig {
     edgeProfile: validateEdgeProfile(obj['edgeProfile'], 'defaults.edgeProfile'),
     pointCut: validatePointCut(obj['pointCut'], 'defaults.pointCut'),
     globalScaleFactor: asPositiveNumber(obj['globalScaleFactor'], 'defaults.globalScaleFactor'),
+    // Older saved files without blankFitMode predate snug fitting and expect explicit custom wall thickness.
+    blankFitMode:
+      obj['blankFitMode'] === undefined
+        ? 'custom'
+        : asEnum(obj['blankFitMode'], BLANK_FIT_MODES, 'defaults.blankFitMode'),
+    blankClearanceMm:
+      obj['blankClearanceMm'] === undefined
+        ? 0.2
+        : asNonNegativeNumber(obj['blankClearanceMm'], 'defaults.blankClearanceMm'),
     blankWallThicknessMm: asPositiveNumber(obj['blankWallThicknessMm'], 'defaults.blankWallThicknessMm'),
     finSupports: validateFinSupports(obj['finSupports'], 'defaults.finSupports'),
     printability: validatePrintability(obj['printability'], 'defaults.printability'),
