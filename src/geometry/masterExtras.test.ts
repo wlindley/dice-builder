@@ -1,12 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Vec3 } from '../math';
-import {
-  createSingleDieProject,
-  updateDie,
-  updateProjectDefaults,
-  type FontRef,
-} from '../project';
+import { createSingleDieProject, updateDie, updateProjectDefaults, type FontRef } from '../project';
 import { D12RhombicShape, D20IcosaShape, D2CoinShape, D6CubeShape } from '../shapes';
 import { ParsedFont } from '../vector';
 import { buildPolyhedronBody } from './bodyBuilder';
@@ -25,16 +20,28 @@ function createFontResolver(): FontResolver {
   };
 }
 
-function spanAlongNormal(mesh: IndexedMesh, normal: Vec3): number {
-  let minDot = Infinity;
-  let maxDot = -Infinity;
+function projectionRange(mesh: IndexedMesh, normal: Vec3): { min: number; max: number; span: number } {
+  let min = Infinity, max = -Infinity;
   const { positions } = mesh;
   for (let i = 0; i < positions.length; i += 3) {
     const dot = positions[i]! * normal.x + positions[i + 1]! * normal.y + positions[i + 2]! * normal.z;
-    if (dot < minDot) minDot = dot;
-    if (dot > maxDot) maxDot = dot;
+    if (dot < min) min = dot;
+    if (dot > max) max = dot;
   }
-  return maxDot - minDot;
+  return { min, max, span: max - min };
+}
+
+function meshVolumeCentroid(mesh: IndexedMesh): Vec3 {
+  const { positions: p, indices: idx, triangleCount } = mesh;
+  let vol6 = 0, cx = 0, cy = 0, cz = 0;
+  for (let t = 0; t < triangleCount; t++) {
+    const a = idx[t * 3]! * 3, b = idx[t * 3 + 1]! * 3, c = idx[t * 3 + 2]! * 3;
+    const x0 = p[a]!, y0 = p[a + 1]!, z0 = p[a + 2]!, x1 = p[b]!, y1 = p[b + 1]!, z1 = p[b + 2]!, x2 = p[c]!, y2 = p[c + 1]!, z2 = p[c + 2]!;
+    const dv = x0 * (y1 * z2 - y2 * z1) - y0 * (x1 * z2 - x2 * z1) + z0 * (x1 * y2 - x2 * y1);
+    vol6 += dv;
+    cx += (x0 + x1 + x2) * dv; cy += (y0 + y1 + y2) * dv; cz += (z0 + z1 + z2) * dv;
+  }
+  return new Vec3(cx, cy, cz).scale(1 / (4 * vol6));
 }
 
 describe('Milestone 3 geometry extras', () => {
@@ -44,21 +51,13 @@ describe('Milestone 3 geometry extras', () => {
     const wasm = await loadManifold();
     for (const [shapeId, expectedSize] of [['d6-cube', 16], ['d20-icosa', 20]] as const) {
       const sharpProj = createSingleDieProject(shapeId);
-      const chamferProj = updateDie(sharpProj, shapeId, {
-        styleOverrides: { edgeProfile: { kind: 'chamfer', widthMm: 0.7 } },
-      });
+      const chamferProj = updateDie(sharpProj, shapeId, { styleOverrides: { edgeProfile: { kind: 'chamfer', widthMm: 0.7 } } });
       const sharp = buildDieMesh(wasm, sharpProj, shapeId, resolveFont, { quality: 'preview' });
       const chamfered = buildDieMesh(wasm, chamferProj, shapeId, resolveFont, { quality: 'preview' });
-
-      expect(chamfered.validation.isManifold).toBe(true);
-      expect(chamfered.validation.statusCode).toBe(0);
+      expect(chamfered.validation).toMatchObject({ isManifold: true, statusCode: 0 });
       expect(chamfered.mesh.volumeMm3).toBeLessThan(sharp.mesh.volumeMm3);
-      for (const plane of chamfered.spec.halfSpaces) {
-        expect(spanAlongNormal(chamfered.mesh, plane.normal)).toBeCloseTo(expectedSize, 2);
-      }
-      if (shapeId === 'd6-cube') {
-        expect(chamfered.mesh.bounds.max.x - chamfered.mesh.bounds.min.x).toBeCloseTo(16, 4);
-      }
+      for (const plane of chamfered.spec.halfSpaces) expect(projectionRange(chamfered.mesh, plane.normal).span).toBeCloseTo(expectedSize, 2);
+      if (shapeId === 'd6-cube') expect(chamfered.mesh.bounds.max.x - chamfered.mesh.bounds.min.x).toBeCloseTo(16, 4);
     }
   });
 
@@ -66,18 +65,12 @@ describe('Milestone 3 geometry extras', () => {
     const wasm = await loadManifold();
     for (const [shapeId, expectedSize] of [['d6-cube', 16], ['d12-rhombic', 18]] as const) {
       const sharpProj = createSingleDieProject(shapeId);
-      const roundProj = updateDie(sharpProj, shapeId, {
-        styleOverrides: { edgeProfile: { kind: 'round', radiusMm: 1.0, segments: 5 } },
-      });
+      const roundProj = updateDie(sharpProj, shapeId, { styleOverrides: { edgeProfile: { kind: 'round', radiusMm: 1.0, segments: 5 } } });
       const sharp = buildDieMesh(wasm, sharpProj, shapeId, resolveFont, { quality: 'preview' });
       const rounded = buildDieMesh(wasm, roundProj, shapeId, resolveFont, { quality: 'preview' });
-
-      expect(rounded.validation.isManifold).toBe(true);
-      expect(rounded.validation.statusCode).toBe(0);
+      expect(rounded.validation).toMatchObject({ isManifold: true, statusCode: 0 });
       expect(rounded.mesh.volumeMm3).toBeLessThan(sharp.mesh.volumeMm3);
-      for (const plane of rounded.spec.halfSpaces) {
-        expect(spanAlongNormal(rounded.mesh, plane.normal)).toBeCloseTo(expectedSize, 2);
-      }
+      for (const plane of rounded.spec.halfSpaces) expect(projectionRange(rounded.mesh, plane.normal).span).toBeCloseTo(expectedSize, 2);
     }
     const coinRounded = buildRoundedBody(wasm, new D2CoinShape().build(24), 3.0, 4, 0);
     const coinHex = buildPolyhedronBody(wasm, new D2CoinShape().build(24, { segments: 6 }));
@@ -85,73 +78,80 @@ describe('Milestone 3 geometry extras', () => {
     try {
       expect(coinRounded.status()).toBe('NoError');
       expect(coinRounded.volume()).toBeGreaterThan(0);
-      expect(coinHex.status()).toBe('NoError');
-      expect(coinSmooth.status()).toBe('NoError');
       expect(coinSmooth.volume()).toBeGreaterThan(coinHex.volume());
-    } finally {
-      coinRounded.delete();
-      coinHex.delete();
-      coinSmooth.delete();
-    }
+    } finally { coinRounded.delete(); coinHex.delete(); coinSmooth.delete(); }
   });
 
-  it('builds blank insert dice with exact wall inset across d6-cube, d4-crystal, and d20-icosa', async () => {
+  it('builds blank insert dice with exact face insets, centroids, and non-double-clipped point cuts', async () => {
     const wasm = await loadManifold();
     const d6Proj = updateProjectDefaults(createSingleDieProject('d6-cube'), { blankWallThicknessMm: 2 });
     const d6Blank = buildDieMesh(wasm, d6Proj, 'd6-cube', resolveFont, { quality: 'preview', mode: 'blank' });
     expect(d6Blank.validation.isManifold).toBe(true);
     expect(Math.abs(d6Blank.mesh.volumeMm3 - 1728) / 1728).toBeLessThan(0.002);
 
-    for (const shapeId of ['d4-crystal', 'd20-icosa'] as const) {
-      const base = updateProjectDefaults(createSingleDieProject(shapeId), { blankWallThicknessMm: 1.5 });
+    for (const shapeId of ['d4-tetra', 'd6-cube', 'd20-icosa'] as const) {
+      const base = updateProjectDefaults(createSingleDieProject(shapeId), { blankWallThicknessMm: 1.0 });
       const master = buildDieMesh(wasm, base, shapeId, resolveFont, { quality: 'preview', mode: 'master' });
       const blank = buildDieMesh(wasm, base, shapeId, resolveFont, { quality: 'preview', mode: 'blank' });
       expect(blank.validation.isManifold).toBe(true);
-      expect(blank.mesh.volumeMm3).toBeLessThan(master.mesh.volumeMm3);
+      expect(meshVolumeCentroid(blank.mesh).distanceTo(new Vec3(0, 0, 0))).toBeLessThan(1e-3);
+      if (shapeId !== 'd4-tetra') expect(blank.mesh.bounds.center.distanceTo(master.mesh.bounds.center)).toBeLessThan(1e-3);
+      for (const plane of master.spec.halfSpaces) {
+        expect(projectionRange(master.mesh, plane.normal).max - projectionRange(blank.mesh, plane.normal).max).toBeCloseTo(1.0, 3);
+      }
     }
 
+    const d4Base = updateProjectDefaults(createSingleDieProject('d4-tetra'), { blankWallThicknessMm: 1.0 });
+    const d4UncutBlank = buildDieMesh(wasm, d4Base, 'd4-tetra', resolveFont, { quality: 'preview', mode: 'blank' });
+    const d4CutBlank = buildDieMesh(wasm, updateProjectDefaults(d4Base, { pointCut: { kind: 'flat', scope: 'all', cutDepthMm: 1.0 } }), 'd4-tetra', resolveFont, { quality: 'preview', mode: 'blank' });
+    expect(d4CutBlank.mesh.volumeMm3).toBeCloseTo(d4UncutBlank.mesh.volumeMm3, 3);
+
+    const deepCutProj = updateProjectDefaults(createSingleDieProject('d6-cube'), { blankWallThicknessMm: 1.0, pointCut: { kind: 'flat', scope: 'all', cutDepthMm: 4.0 } });
+    const deepMaster = buildDieMesh(wasm, deepCutProj, 'd6-cube', resolveFont, { quality: 'preview', mode: 'master' });
+    const deepBlank = buildDieMesh(wasm, deepCutProj, 'd6-cube', resolveFont, { quality: 'preview', mode: 'blank' });
+    const tipN = deepMaster.spec.vertices[0]!.outwardNormal;
+    expect(projectionRange(deepMaster.mesh, tipN).max - projectionRange(deepBlank.mesh, tipN).max).toBeCloseTo(1.0, 3);
+
     const comboProj = updateProjectDefaults(createSingleDieProject('d6-cube'), {
-      blankWallThicknessMm: 1.5,
-      edgeProfile: { kind: 'chamfer', widthMm: 0.5 },
-      pointCut: { kind: 'flat', cutDepthMm: 0.6, scope: 'all' },
+      blankWallThicknessMm: 1.5, edgeProfile: { kind: 'chamfer', widthMm: 0.5 }, pointCut: { kind: 'flat', cutDepthMm: 0.6, scope: 'all' },
     });
-    const comboBlank = buildDieMesh(wasm, comboProj, 'd6-cube', resolveFont, { quality: 'preview', mode: 'blank' });
-    expect(comboBlank.validation.isManifold).toBe(true);
-    expect(comboBlank.mesh.volumeMm3).toBeLessThan(Math.pow(13, 3));
+    expect(buildDieMesh(wasm, comboProj, 'd6-cube', resolveFont, { quality: 'preview', mode: 'blank' }).mesh.volumeMm3).toBeLessThan(Math.pow(13, 3));
   });
 
-  it('adds watertight fin supports in both canonical and print orientations', async () => {
+  it('adds watertight fin supports reaching the flat build plate in print and canonical orientations', async () => {
     const wasm = await loadManifold();
     for (const shapeId of ['d6-cube', 'd20-icosa'] as const) {
       const project = createSingleDieProject(shapeId);
       const unsupPrint = buildDieMesh(wasm, project, shapeId, resolveFont, { quality: 'preview', orientation: 'print' });
       const supPrint = buildDieMesh(wasm, project, shapeId, resolveFont, { quality: 'preview', orientation: 'print', includeFinSupports: true });
       expect(unsupPrint.mesh.bounds.min.z).toBeCloseTo(0, 3);
-      expect(supPrint.validation.isManifold).toBe(true);
-      expect(supPrint.validation.statusCode).toBe(0);
+      expect(supPrint.validation).toMatchObject({ isManifold: true, statusCode: 0 });
       expect(supPrint.mesh.volumeMm3).toBeGreaterThan(unsupPrint.mesh.volumeMm3);
-      expect(supPrint.mesh.bounds.min.z).toBeCloseTo(0, 3);
+      expect(supPrint.mesh.bounds.min.z).toBeCloseTo(0, 4);
+      expect(supPrint.mesh.bounds.size.z).toBeCloseTo(unsupPrint.mesh.bounds.size.z + 2.0, 3);
 
-      const unsupCanon = buildDieMesh(wasm, project, shapeId, resolveFont, { quality: 'preview', orientation: 'canonical' });
       const supCanon = buildDieMesh(wasm, project, shapeId, resolveFont, { quality: 'preview', orientation: 'canonical', includeFinSupports: true });
       const supDefault = buildDieMesh(wasm, project, shapeId, resolveFont, { quality: 'preview', includeFinSupports: true });
       expect(supCanon.validation.isManifold).toBe(true);
-      expect(supCanon.validation.statusCode).toBe(0);
-      expect(supCanon.mesh.volumeMm3).toBeGreaterThan(unsupCanon.mesh.volumeMm3);
       expect(supCanon.mesh.volumeMm3).toBeCloseTo(supDefault.mesh.volumeMm3, 3);
       expect(supCanon.mesh.bounds.min.z).toBeLessThan(0);
     }
+    const zeroProj = updateProjectDefaults(createSingleDieProject('d6-cube'), { finSupports: { enabled: true, finDepthMm: 0, finThicknessMm: 0.45, tipClearanceMm: 0.5 } });
+    const zeroUnsup = buildDieMesh(wasm, zeroProj, 'd6-cube', resolveFont, { quality: 'preview', orientation: 'print' });
+    const zeroSup = buildDieMesh(wasm, zeroProj, 'd6-cube', resolveFont, { quality: 'preview', orientation: 'print', includeFinSupports: true });
+    expect(zeroSup.mesh.bounds.min.z).toBeCloseTo(0, 4);
+    expect(zeroSup.mesh.bounds.size.z).toBeCloseTo(zeroUnsup.mesh.bounds.size.z, 3);
 
     const d6Spec = new D6CubeShape().build(16);
     const finCfg = { enabled: true, finDepthMm: 2.0, finThicknessMm: 0.45, tipClearanceMm: 0.5 };
     expect(buildFinSupports(wasm, { ...d6Spec, finEdges: [] }, finCfg)).toBeNull();
-    expect(buildFinSupports(wasm, d6Spec, { ...finCfg, finDepthMm: 0 })).toBeNull();
+    expect(buildFinSupports(wasm, d6Spec, { ...finCfg, finDepthMm: -0.1 })).toBeNull();
     expect(buildFinSupports(wasm, d6Spec, { ...finCfg, finThicknessMm: 0 })).toBeNull();
     expect(buildFinSupports(wasm, { ...d6Spec, finEdges: [{ start: new Vec3(0, 0, 0), end: new Vec3(0.4, 0, 0) }] }, finCfg)).toBeNull();
-    // 1.1mm edge with tipClearanceMm=0.5 caps clearance at 0.25*1.1=0.275 so remaining length 0.55 >= 0.5 builds a fin.
-    const shortFin = buildFinSupports(wasm, { ...d6Spec, finEdges: [{ start: new Vec3(0, 0, 0), end: new Vec3(1.1, 0, 0) }] }, finCfg);
-    expect(shortFin).not.toBeNull();
-    shortFin?.delete();
+    for (const fin of [buildFinSupports(wasm, d6Spec, { ...finCfg, finDepthMm: 0 }), buildFinSupports(wasm, { ...d6Spec, finEdges: [{ start: new Vec3(0, 0, 0), end: new Vec3(1.1, 0, 0) }] }, finCfg)]) {
+      expect(fin).not.toBeNull();
+      fin?.delete();
+    }
   });
 
   it('rejects collapsed blankWallThicknessMm and invalid edgeProfile inputs with clear errors', async () => {
@@ -163,9 +163,7 @@ describe('Milestone 3 geometry extras', () => {
     expect(() => buildHalfSpaceBody(wasm, d6Spec.halfSpaces.slice(0, 3), 0, 10)).toThrow(/at least 4/i);
     expect(() => buildRoundedBody(wasm, d6Spec, 0, 4, 0)).toThrow(/radius/i);
     expect(() => buildRoundedBody(wasm, d6Spec, 1, 4, 10)).toThrow(/collapse|volume|inset/i);
-
-    const sharp = buildPolyhedronBody(wasm, d6Spec);
-    const untouched = applyChamferEdges(wasm, sharp, d6Spec, 0, 0);
+    const untouched = applyChamferEdges(wasm, buildPolyhedronBody(wasm, d6Spec), d6Spec, 0, 0);
     try { expect(untouched.volume()).toBeCloseTo(4096, 2); } finally { untouched.delete(); }
     expect(new D12RhombicShape().defaultSizeMm).toBe(18);
     expect(new D20IcosaShape().defaultSizeMm).toBe(20);

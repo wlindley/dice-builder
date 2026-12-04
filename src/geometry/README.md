@@ -14,7 +14,7 @@ Import all public APIs from `./geometry`:
   - `applyChamferEdges(wasm, body, spec, widthMm, insetMm)` — bevels shared polyhedron edges with flat chamfer planes.
   - `buildRoundedBody(wasm, spec, radiusMm, segments, insetMm)` — computes a Fibonacci-sphere Minkowski hull around an inset core polyhedron while preserving exact outer face-to-face dimensions.
 - **Fin Supports (`finSupports.ts`)**:
-  - `buildFinSupports(wasm, spec, config)` — generates unioned vertical SLA support fins beneath downward-facing `spec.finEdges` in `printOrientation` (respecting `tipClearanceMm`, `finDepthMm`, `finThicknessMm`).
+  - `buildFinSupports(wasm, spec, config, minDieZ?)` — generates unioned SLA support fins beneath downward-facing `spec.finEdges` in `printOrientation`, extending every fin bottom flat down to `plateZ = lowestDieZ - max(0, finDepthMm)`.
 - **Engraving Builder (`engravingBuilder.ts`)**:
   - `buildEngravingCutter(wasm, artwork, depthMm, draftAngleDeg, quality)` — extrudes 2D glyph artwork (`z in [-depthMm, +0.05]`), using stepped inward `CrossSection.offset` slices when `draftAngleDeg > 0`.
 - **Die Builder & Validation (`dieBuilder.ts`, `meshValidation.ts`)**:
@@ -28,5 +28,5 @@ Import all public APIs from `./geometry`:
 - **Invariants**:
   - `Manifold.trimByPlane(n, d)` retains `n.dot(p) >= d`, so outward half-space planes (`p.normal.dot(p) <= p.distance - insetMm`) and outward bevel planes are negated when calling `trimByPlane`.
   - `buildRoundedBody` appends exact `spec.halfSpaces` face normals to the Fibonacci sphere samples so Minkowski dilation preserves face-to-face caliper size, and clamps `radiusMm` safely if `insetMm + radiusMm` would collapse the core (throwing when `insetMm` itself collapses the body).
-  - `applyFlatPointCut` measures vertex projection from the actual built body mesh so point cuts remain accurate with `insetMm > 0` or beveled edges.
+  - `applyFlatPointCut` measures master vertex projection when `insetMm > 0` (`masterMaxDot - cutDepthMm - insetMm`) and skips tips already inset further than `targetMaxDot` so blank acute tips are never double-clipped.
 - **Testing**: Run `npm run typecheck` and `npx vitest run src/geometry`.

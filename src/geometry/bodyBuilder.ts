@@ -37,24 +37,43 @@ function maxVertexProjection(verts: readonly Vec3[], normal: Vec3): number {
   return maxDot;
 }
 
+function computeTargetMaxDot(
+  normal: Vec3,
+  bodyVerts: readonly Vec3[],
+  masterPositions: readonly Vec3[],
+  cutDepthMm: number,
+  insetMm: number,
+): number | null {
+  const bodyMaxDot = maxVertexProjection(bodyVerts, normal);
+  if (insetMm <= 0) {
+    return bodyMaxDot - cutDepthMm;
+  }
+  // Anchor blank point cuts to the master tip inset by insetMm so acute tips are never double-clipped.
+  const targetMaxDot = maxVertexProjection(masterPositions, normal) - cutDepthMm - insetMm;
+  return bodyMaxDot > targetMaxDot + 1e-4 ? targetMaxDot : null;
+}
+
 function applyFlatPointCut(
   initialBody: Manifold,
   vertices: readonly VertexSpec[],
   pointCut: Extract<PointCutConfig, { kind: 'flat' }>,
+  insetMm = 0,
 ): Manifold {
   if (!Number.isFinite(pointCut.cutDepthMm) || pointCut.cutDepthMm <= 0) {
     initialBody.delete();
     throw new Error(`pointCut.cutDepthMm must be positive finite, got ${pointCut.cutDepthMm}`);
   }
   const bodyVerts = extractMeshVertices(initialBody);
+  const masterPositions = insetMm > 0 ? vertices.map((v) => v.position) : [];
   let current = initialBody;
   try {
     for (const vertex of vertices) {
       if (!shouldTrimVertex(vertex, pointCut)) continue;
       const n = vertex.outwardNormal;
-      const maxDot = maxVertexProjection(bodyVerts, n);
-      // trimByPlane keeps n.dot(p) >= offset; negate outwardNormal to retain interior below cutDepthMm.
-      const trimmed = current.trimByPlane([-n.x, -n.y, -n.z], pointCut.cutDepthMm - maxDot);
+      const targetMaxDot = computeTargetMaxDot(n, bodyVerts, masterPositions, pointCut.cutDepthMm, insetMm);
+      if (targetMaxDot === null) continue;
+      // trimByPlane keeps n.dot(p) >= offset; negate outwardNormal to retain interior <= targetMaxDot.
+      const trimmed = current.trimByPlane([-n.x, -n.y, -n.z], -targetMaxDot);
       current.delete();
       current = trimmed;
     }
@@ -115,5 +134,5 @@ export function buildPolyhedronBody(
   if (pointCut.kind === 'none' || !spec.allowPointCut) {
     return body;
   }
-  return applyFlatPointCut(body, spec.vertices, pointCut);
+  return applyFlatPointCut(body, spec.vertices, pointCut, insetMm);
 }
