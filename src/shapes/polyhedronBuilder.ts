@@ -28,6 +28,8 @@ export interface PolyhedronBuildInput {
   readonly vertices: readonly Vec3[];
   readonly faces: readonly FaceInput[];
   readonly printTipVertexIndex?: number;
+  readonly allowPointCut?: boolean;
+  readonly vertexGroups?: readonly string[];
 }
 
 function meanVec3(points: readonly Vec3[]): Vec3 {
@@ -146,7 +148,9 @@ export function buildPolyhedronSpec(input: PolyhedronBuildInput): PolyhedronSpec
   const faceLoops = input.faces.map((f) => f.vertexIndices);
 
   const edges = collectEdges(faceLoops);
-  const vertices = Object.freeze(buildVertexSpecs(input.vertices, faceLoops, faceNormals, edges));
+  const vertices = Object.freeze(
+    buildVertexSpecs(input.vertices, faceLoops, faceNormals, edges, input.vertexGroups),
+  );
   const printOrientation = computePrintOrientation(vertices, input.printTipVertexIndex);
   const finEdges = extractFinEdges(input.vertices, faceNormals, edges, printOrientation);
 
@@ -158,5 +162,6 @@ export function buildPolyhedronSpec(input: PolyhedronBuildInput): PolyhedronSpec
     bounds3D: BoundingBox3D.fromPoints(input.vertices),
     printOrientation,
     finEdges,
+    allowPointCut: input.allowPointCut ?? true,
   };
 }

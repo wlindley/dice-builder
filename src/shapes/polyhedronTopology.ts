@@ -73,13 +73,32 @@ function computeVertexEdgeMetrics(
   };
 }
 
+function validateVertexGroups(
+  vertexGroups: readonly string[] | undefined,
+  vertexCount: number,
+): void {
+  if (vertexGroups === undefined) return;
+  if (vertexGroups.length !== vertexCount) {
+    throw new Error(
+      `vertexGroups length (${vertexGroups.length}) must match vertices length (${vertexCount})`,
+    );
+  }
+  for (let i = 0; i < vertexGroups.length; i++) {
+    if (vertexGroups[i]!.trim().length === 0) {
+      throw new Error(`vertexGroups[${i}] must be a non-empty string`);
+    }
+  }
+}
+
 /** Builds VertexSpec entries with averaged outward normals and tip classifications. */
 export function buildVertexSpecs(
   vertices: readonly Vec3[],
   faceVertexLoops: readonly (readonly number[])[],
   faceNormals: readonly Vec3[],
   edges: readonly EdgeRecord[],
+  vertexGroups?: readonly string[],
 ): readonly VertexSpec[] {
+  validateVertexGroups(vertexGroups, vertices.length);
   const normalSums = vertices.map(() => new Vec3(0, 0, 0));
   for (let f = 0; f < faceVertexLoops.length; f++) {
     const n = faceNormals[f]!;
@@ -98,7 +117,7 @@ export function buildVertexSpecs(
     const outwardNormal = normalSums[idx]!.normalized();
     const neighbors = [...neighborSets[idx]!].map((nIdx) => vertices[nIdx]!);
     const metrics = computeVertexEdgeMetrics(position, outwardNormal, neighbors);
-    return { position, outwardNormal, ...metrics };
+    return { position, outwardNormal, ...metrics, group: vertexGroups?.[idx] ?? 'corner' };
   });
 }
 

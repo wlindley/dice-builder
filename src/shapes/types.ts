@@ -34,14 +34,18 @@ export type EdgeProfile =
   | { readonly kind: 'chamfer'; readonly widthMm: number }
   | { readonly kind: 'round'; readonly radiusMm: number; readonly segments: number };
 
+/** Vertex selection scope for flat point-cut truncation. */
+export type PointCutScope = 'all' | 'acute-tips-only' | 'by-angle' | 'by-group';
+
 /** Optional flat truncation configuration for sharp die tips. */
 export type PointCutConfig =
   | { readonly kind: 'none' }
   | {
       readonly kind: 'flat';
       readonly cutDepthMm: number;
-      readonly scope: 'all' | 'acute-tips-only';
+      readonly scope: PointCutScope;
       readonly maxApexAngleDeg?: number;
+      readonly groups?: readonly string[];
     };
 
 /** Declarative numeric parameter slider specification exposed by a DieShape. */
@@ -74,6 +78,7 @@ export interface VertexSpec {
   readonly outwardNormal: Vec3;
   readonly isAcuteTip: boolean;
   readonly minEdgeAngleDeg: number;
+  readonly group: string;
 }
 
 /** 2D numeral placement slot within a face's local FaceFrame. */
@@ -103,6 +108,7 @@ export interface PolyhedronSpec {
   readonly bounds3D: BoundingBox3D;
   readonly printOrientation: Quaternion;
   readonly finEdges: readonly EdgeSegment[];
+  readonly allowPointCut: boolean;
 }
 
 /** Polymorphic domain contract implemented by every die shape. */

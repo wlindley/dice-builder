@@ -3,6 +3,7 @@ export type {
   VariantShapeId,
   ShapeId,
   EdgeProfile,
+  PointCutScope,
   PointCutConfig,
   ShapeParameterSpec,
   NumberingPreset,

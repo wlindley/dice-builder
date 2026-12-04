@@ -50,7 +50,9 @@ describe('buildPolyhedronSpec', () => {
       expect(vertex.outwardNormal.length).toBeCloseTo(1, 7);
       expect(vertex.isAcuteTip).toBe(false);
       expect(vertex.minEdgeAngleDeg).toBeCloseTo(90, 6);
+      expect(vertex.group).toBe('corner');
     }
+    expect(spec.allowPointCut).toBe(true);
 
     const rotatedTipNormal = spec.printOrientation.rotateVec3(
       spec.vertices[0]!.outwardNormal,
@@ -61,52 +63,13 @@ describe('buildPolyhedronSpec', () => {
 
   it('rejects invalid sizeMm, non-planar faces, and inward face winding', () => {
     const verts = cubeVertices(8);
-    expect(() =>
-      buildPolyhedronSpec({
-        shapeId: 'd6-cube',
-        sizeMm: 0,
-        vertices: verts,
-        faces: [{ vertexIndices: [4, 5, 6, 7], defaultValue: '1' }],
-      }),
-    ).toThrow(/sizeMm/i);
-
-    const nonPlanarVerts = [...verts];
-    nonPlanarVerts[7] = new Vec3(-8, 8, 9);
-    expect(() =>
-      buildPolyhedronSpec({
-        shapeId: 'd6-cube',
-        sizeMm: 16,
-        vertices: nonPlanarVerts,
-        faces: [{ vertexIndices: [4, 5, 6, 7], defaultValue: '1' }],
-      }),
-    ).toThrow(/planar/i);
-
-    expect(() =>
-      buildPolyhedronSpec({
-        shapeId: 'd6-cube',
-        sizeMm: 16,
-        vertices: verts,
-        faces: [{ vertexIndices: [7, 6, 5, 4], defaultValue: '1' }],
-      }),
-    ).toThrow(/outward/i);
-
-    expect(() =>
-      buildPolyhedronSpec({
-        shapeId: 'd6-cube',
-        sizeMm: 16,
-        vertices: verts,
-        faces: [{ vertexIndices: [4, 5], defaultValue: '1' }],
-      }),
-    ).toThrow(/at least 3 vertices/i);
-
-    expect(() =>
-      buildPolyhedronSpec({
-        shapeId: 'd6-cube',
-        sizeMm: 16,
-        vertices: verts,
-        faces: [{ vertexIndices: [4, 5, 99], defaultValue: '1' }],
-      }),
-    ).toThrow(/invalid vertex index/i);
+    const badVerts = [...verts];
+    badVerts[7] = new Vec3(-8, 8, 9);
+    expect(() => buildPolyhedronSpec({ shapeId: 'd6-cube', sizeMm: 0, vertices: verts, faces: [{ vertexIndices: [4, 5, 6, 7], defaultValue: '1' }] })).toThrow(/sizeMm/i);
+    expect(() => buildPolyhedronSpec({ shapeId: 'd6-cube', sizeMm: 16, vertices: badVerts, faces: [{ vertexIndices: [4, 5, 6, 7], defaultValue: '1' }] })).toThrow(/planar/i);
+    expect(() => buildPolyhedronSpec({ shapeId: 'd6-cube', sizeMm: 16, vertices: verts, faces: [{ vertexIndices: [7, 6, 5, 4], defaultValue: '1' }] })).toThrow(/outward/i);
+    expect(() => buildPolyhedronSpec({ shapeId: 'd6-cube', sizeMm: 16, vertices: verts, faces: [{ vertexIndices: [4, 5], defaultValue: '1' }] })).toThrow(/at least 3 vertices/i);
+    expect(() => buildPolyhedronSpec({ shapeId: 'd6-cube', sizeMm: 16, vertices: verts, faces: [{ vertexIndices: [4, 5, 99], defaultValue: '1' }] })).toThrow(/invalid vertex index/i);
   });
 
   it('supports custom slots, frameOrigin, and explicit printOrientation tip selection', () => {
@@ -165,5 +128,23 @@ describe('buildPolyhedronSpec', () => {
     expect(spec.faces.map((f) => f.faceIndex)).toEqual([0, 1, 2, 3]);
     expect(spec.faces.map((f) => f.slots[0]!.defaultValue)).toEqual(['1', '2', '3', '4']);
     expect(spec.vertices).toHaveLength(8);
+  });
+
+  it('supports allowPointCut and vertexGroups with length/empty validation', () => {
+    const verts = cubeVertices(5);
+    const faces = [
+      { vertexIndices: [4, 5, 6, 7], defaultValue: '1' },
+      { vertexIndices: [7, 6, 2, 3], defaultValue: '2' },
+      { vertexIndices: [5, 1, 2, 6], defaultValue: '3' },
+      { vertexIndices: [0, 4, 7, 3], defaultValue: '4' },
+      { vertexIndices: [0, 1, 5, 4], defaultValue: '5' },
+      { vertexIndices: [3, 2, 1, 0], defaultValue: '6' },
+    ];
+    const groups = ['a', 'a', 'a', 'a', 'b', 'b', 'b', 'b'];
+    const spec = buildPolyhedronSpec({ shapeId: 'd6-cube', sizeMm: 10, vertices: verts, faces, allowPointCut: false, vertexGroups: groups });
+    expect(spec.allowPointCut).toBe(false);
+    expect(spec.vertices.map((v) => v.group)).toEqual(groups);
+    expect(() => buildPolyhedronSpec({ shapeId: 'd6-cube', sizeMm: 10, vertices: verts, faces, vertexGroups: ['a'] })).toThrow(/vertexGroups/i);
+    expect(() => buildPolyhedronSpec({ shapeId: 'd6-cube', sizeMm: 10, vertices: verts, faces, vertexGroups: [...groups.slice(0, 7), ' '] })).toThrow(/group/i);
   });
 });
