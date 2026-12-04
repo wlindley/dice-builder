@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DieBuildResult } from '../geometry';
 import type { DiceProject } from '../project';
-import { defaultShapeRegistry } from '../shapes';
 import type { ProjectSession } from '../storage';
 import {
   type GeometryClient,
   RequestCancelledError,
   WorkerGeometryClient,
 } from '../worker';
-import { stepFaceIndex } from './faceSummary';
+import { stepOrderedFaceIndex } from './faceSummary';
+import { CoalescingPreviewScheduler } from './previewScheduler';
+
+interface PreviewJob {
+  readonly project: DiceProject;
+  readonly dieId: string;
+}
+
+const AUTOSAVE_DEBOUNCE_MS = 400;
 
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -28,7 +35,7 @@ export function useWorkerPreview(
   const [buildResult, setBuildResult] = useState<DieBuildResult | null>(null);
   const [isBuilding, setIsBuilding] = useState(false);
   const [buildError, setBuildError] = useState<string | null>(null);
-  const buildSeqRef = useRef(0);
+  const schedulerRef = useRef<CoalescingPreviewScheduler<PreviewJob, DieBuildResult> | null>(null);
 
   useEffect(() => {
     const client = new WorkerGeometryClient({ baseUrl: import.meta.env.BASE_URL });
@@ -44,38 +51,50 @@ export function useWorkerPreview(
       void session.autoSave(project).catch((err: unknown) => {
         onAppError(err instanceof Error ? err.message : String(err));
       });
-    }, 120);
+    }, AUTOSAVE_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [onAppError, project, session]);
 
   useEffect(() => {
-    if (!geometryClient || !activeDieId) return;
-    const seq = ++buildSeqRef.current;
-    const timer = window.setTimeout(() => {
-      setIsBuilding(true);
-      setBuildError(null);
-      geometryClient
-        .buildDie(project, activeDieId, { quality: 'preview', orientation: 'canonical' })
-        .then((result) => {
-          if (buildSeqRef.current === seq) {
-            setBuildResult(result);
-            setIsBuilding(false);
-          }
-        })
-        .catch((err: unknown) => {
-          if (err instanceof RequestCancelledError || buildSeqRef.current !== seq) return;
-          setIsBuilding(false);
-          setBuildError(err instanceof Error ? err.message : String(err));
-        });
-    }, 120);
-    return () => window.clearTimeout(timer);
+    if (!geometryClient) return;
+    const scheduler = new CoalescingPreviewScheduler<PreviewJob, DieBuildResult>({
+      run: (job) =>
+        geometryClient.buildDie(job.project, job.dieId, {
+          quality: 'preview',
+          orientation: 'canonical',
+        }),
+      onStart: () => {
+        setIsBuilding(true);
+        setBuildError(null);
+      },
+      onResult: (result) => {
+        setBuildResult(result);
+      },
+      onError: (err) => {
+        if (err instanceof RequestCancelledError) return;
+        setBuildError(err instanceof Error ? err.message : String(err));
+      },
+      onIdle: () => {
+        setIsBuilding(false);
+      },
+    });
+    schedulerRef.current = scheduler;
+    return () => {
+      scheduler.dispose();
+      schedulerRef.current = null;
+    };
+  }, [geometryClient]);
+
+  useEffect(() => {
+    if (!geometryClient || !activeDieId || !schedulerRef.current) return;
+    schedulerRef.current.enqueue({ project, dieId: activeDieId });
   }, [geometryClient, project, activeDieId]);
 
   return { geometryClient, buildResult, isBuilding, buildError };
 }
 
 export interface KeyboardShortcutsConfig {
-  readonly shapeId: string;
+  readonly orderedFaceIndices: readonly number[];
   readonly selectedFaceIndex: number | null;
   readonly disabled: boolean;
   readonly onUndo: () => void;
@@ -86,7 +105,6 @@ export interface KeyboardShortcutsConfig {
 
 export function useWorkspaceShortcuts(cfg: KeyboardShortcutsConfig): void {
   useEffect(() => {
-    const faceCount = defaultShapeRegistry.byId(cfg.shapeId).faceCount;
     const onKeyDown = (e: KeyboardEvent) => {
       if (cfg.disabled) return;
       const mod = e.metaKey || e.ctrlKey;
@@ -100,9 +118,19 @@ export function useWorkspaceShortcuts(cfg: KeyboardShortcutsConfig): void {
       } else if (mod && e.key.toLowerCase() === 's') {
         e.preventDefault();
         cfg.onSave(e.shiftKey);
-      } else if (!mod && !isEditableElement(e.target) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      } else if (
+        !mod &&
+        !isEditableElement(e.target) &&
+        (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+      ) {
         e.preventDefault();
-        cfg.onSelectFace(stepFaceIndex(cfg.selectedFaceIndex, faceCount, e.key === 'ArrowRight' ? 1 : -1));
+        cfg.onSelectFace(
+          stepOrderedFaceIndex(
+            cfg.selectedFaceIndex,
+            cfg.orderedFaceIndices,
+            e.key === 'ArrowRight' ? 1 : -1,
+          ),
+        );
       }
     };
     window.addEventListener('keydown', onKeyDown);
