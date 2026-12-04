@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Vec3 } from '../math';
-import { createSingleDieProject, updateDie, updateProjectDefaults, type FontRef } from '../project';
+import { createDefaultStyleConfig, createSingleDieProject, updateDie, updateProjectDefaults, type FontRef } from '../project';
 import { D12RhombicShape, D20IcosaShape, D2CoinShape, D6CubeShape } from '../shapes';
 import { ParsedFont } from '../vector';
 import { buildPolyhedronBody } from './bodyBuilder';
@@ -84,13 +84,13 @@ describe('Milestone 3 geometry extras', () => {
 
   it('builds blank insert dice with exact face insets, centroids, and non-double-clipped point cuts', async () => {
     const wasm = await loadManifold();
-    const d6Proj = updateProjectDefaults(createSingleDieProject('d6-cube'), { blankWallThicknessMm: 2 });
+    const d6Proj = updateProjectDefaults(createSingleDieProject('d6-cube'), { blankFitMode: 'custom', blankWallThicknessMm: 2 });
     const d6Blank = buildDieMesh(wasm, d6Proj, 'd6-cube', resolveFont, { quality: 'preview', mode: 'blank' });
     expect(d6Blank.validation.isManifold).toBe(true);
     expect(Math.abs(d6Blank.mesh.volumeMm3 - 1728) / 1728).toBeLessThan(0.002);
 
     for (const shapeId of ['d4-tetra', 'd6-cube', 'd20-icosa'] as const) {
-      const base = updateProjectDefaults(createSingleDieProject(shapeId), { blankWallThicknessMm: 1.0 });
+      const base = updateProjectDefaults(createSingleDieProject(shapeId), { blankFitMode: 'custom', blankWallThicknessMm: 1.0 });
       const master = buildDieMesh(wasm, base, shapeId, resolveFont, { quality: 'preview', mode: 'master' });
       const blank = buildDieMesh(wasm, base, shapeId, resolveFont, { quality: 'preview', mode: 'blank' });
       expect(blank.validation.isManifold).toBe(true);
@@ -101,19 +101,19 @@ describe('Milestone 3 geometry extras', () => {
       }
     }
 
-    const d4Base = updateProjectDefaults(createSingleDieProject('d4-tetra'), { blankWallThicknessMm: 1.0 });
+    const d4Base = updateProjectDefaults(createSingleDieProject('d4-tetra'), { blankFitMode: 'custom', blankWallThicknessMm: 1.0 });
     const d4UncutBlank = buildDieMesh(wasm, d4Base, 'd4-tetra', resolveFont, { quality: 'preview', mode: 'blank' });
     const d4CutBlank = buildDieMesh(wasm, updateProjectDefaults(d4Base, { pointCut: { kind: 'flat', scope: 'all', cutDepthMm: 1.0 } }), 'd4-tetra', resolveFont, { quality: 'preview', mode: 'blank' });
     expect(d4CutBlank.mesh.volumeMm3).toBeCloseTo(d4UncutBlank.mesh.volumeMm3, 3);
 
-    const deepCutProj = updateProjectDefaults(createSingleDieProject('d6-cube'), { blankWallThicknessMm: 1.0, pointCut: { kind: 'flat', scope: 'all', cutDepthMm: 4.0 } });
+    const deepCutProj = updateProjectDefaults(createSingleDieProject('d6-cube'), { blankFitMode: 'custom', blankWallThicknessMm: 1.0, pointCut: { kind: 'flat', scope: 'all', cutDepthMm: 4.0 } });
     const deepMaster = buildDieMesh(wasm, deepCutProj, 'd6-cube', resolveFont, { quality: 'preview', mode: 'master' });
     const deepBlank = buildDieMesh(wasm, deepCutProj, 'd6-cube', resolveFont, { quality: 'preview', mode: 'blank' });
     const tipN = deepMaster.spec.vertices[0]!.outwardNormal;
     expect(projectionRange(deepMaster.mesh, tipN).max - projectionRange(deepBlank.mesh, tipN).max).toBeCloseTo(1.0, 3);
 
     const comboProj = updateProjectDefaults(createSingleDieProject('d6-cube'), {
-      blankWallThicknessMm: 1.5, edgeProfile: { kind: 'chamfer', widthMm: 0.5 }, pointCut: { kind: 'flat', cutDepthMm: 0.6, scope: 'all' },
+      blankFitMode: 'custom', blankWallThicknessMm: 1.5, edgeProfile: { kind: 'chamfer', widthMm: 0.5 }, pointCut: { kind: 'flat', cutDepthMm: 0.6, scope: 'all' },
     });
     expect(buildDieMesh(wasm, comboProj, 'd6-cube', resolveFont, { quality: 'preview', mode: 'blank' }).mesh.volumeMm3).toBeLessThan(Math.pow(13, 3));
   });
@@ -143,12 +143,13 @@ describe('Milestone 3 geometry extras', () => {
     expect(zeroSup.mesh.bounds.size.z).toBeCloseTo(zeroUnsup.mesh.bounds.size.z, 3);
 
     const d6Spec = new D6CubeShape().build(16);
-    const finCfg = { enabled: true, finDepthMm: 2.0, finThicknessMm: 0.45, tipClearanceMm: 0.5 };
+    const finCfg = { ...createDefaultStyleConfig().finSupports, enabled: true };
+    const noPinCfg = { ...finCfg, bottomTipSupport: 'none' as const };
     expect(buildFinSupports(wasm, { ...d6Spec, finEdges: [] }, finCfg)).toBeNull();
     expect(buildFinSupports(wasm, d6Spec, { ...finCfg, finDepthMm: -0.1 })).toBeNull();
     expect(buildFinSupports(wasm, d6Spec, { ...finCfg, finThicknessMm: 0 })).toBeNull();
-    expect(buildFinSupports(wasm, { ...d6Spec, finEdges: [{ start: new Vec3(0, 0, 0), end: new Vec3(0.4, 0, 0) }] }, finCfg)).toBeNull();
-    for (const fin of [buildFinSupports(wasm, d6Spec, { ...finCfg, finDepthMm: 0 }), buildFinSupports(wasm, { ...d6Spec, finEdges: [{ start: new Vec3(0, 0, 0), end: new Vec3(1.1, 0, 0) }] }, finCfg)]) {
+    expect(buildFinSupports(wasm, { ...d6Spec, finEdges: [{ start: new Vec3(0, 0, 0), end: new Vec3(0.4, 0, 0) }] }, noPinCfg)).toBeNull();
+    for (const fin of [buildFinSupports(wasm, d6Spec, { ...finCfg, finDepthMm: 0 }), buildFinSupports(wasm, { ...d6Spec, finEdges: [{ start: new Vec3(0, 0, 0), end: new Vec3(1.1, 0, 0) }] }, noPinCfg)]) {
       expect(fin).not.toBeNull();
       fin?.delete();
     }
@@ -156,7 +157,7 @@ describe('Milestone 3 geometry extras', () => {
 
   it('rejects collapsed blankWallThicknessMm and invalid edgeProfile inputs with clear errors', async () => {
     const wasm = await loadManifold();
-    const collapsed = updateProjectDefaults(createSingleDieProject('d6-cube'), { blankWallThicknessMm: 10 });
+    const collapsed = updateProjectDefaults(createSingleDieProject('d6-cube'), { blankFitMode: 'custom', blankWallThicknessMm: 10 });
     expect(() => buildDieMesh(wasm, collapsed, 'd6-cube', resolveFont, { quality: 'preview', mode: 'blank' })).toThrow(/collapse|volume|inset/i);
     const d6Spec = new D6CubeShape().build(16);
     expect(() => buildHalfSpaceBody(wasm, d6Spec.halfSpaces, -1, 10)).toThrow(/inset/i);
