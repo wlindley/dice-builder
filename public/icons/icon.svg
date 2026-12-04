@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0f172a" />
+  <g stroke="#38bdf8" stroke-width="14" stroke-linejoin="round" fill="none">
+    <polygon points="256,56 429,156 429,356 256,456 83,356 83,156" fill="#1e293b" />
+    <polygon points="256,118 378,328 134,328" fill="#0ea5e9" fill-opacity="0.22" />
+    <line x1="256" y1="56" x2="256" y2="118" />
+    <line x1="429" y1="156" x2="256" y2="118" />
+    <line x1="83" y1="156" x2="256" y2="118" />
+    <line x1="429" y1="156" x2="378" y2="328" />
+    <line x1="429" y1="356" x2="378" y2="328" />
+    <line x1="83" y1="156" x2="134" y2="328" />
+    <line x1="83" y1="356" x2="134" y2="328" />
+    <line x1="256" y1="456" x2="134" y2="328" />
+    <line x1="256" y1="456" x2="378" y2="328" />
+  </g>
+  <text x="256" y="290" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="96" fill="#f8fafc">20</text>
+</svg>
