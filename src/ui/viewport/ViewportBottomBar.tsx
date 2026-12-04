@@ -81,15 +81,15 @@ function GuideLegend({
   return (
     <div style={{ ...pillBase, display: 'flex', alignItems: 'center', gap: 10 }}>
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-        <span style={swatchStyle('#38bdf8')} />
+        <span style={swatchStyle('#0066ff')} />
         Face edge
       </span>
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-        <span style={swatchStyle('#fbbf24')} />
+        <span style={swatchStyle('#ea580c')} />
         Inscribed Ø {(face.inscribedRadiusMm * 2).toFixed(1)} mm
       </span>
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-        <span style={swatchStyle('#94a3b8')} />
+        <span style={swatchStyle('#0f766e')} />
         Center axes
       </span>
     </div>

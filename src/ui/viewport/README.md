@@ -15,7 +15,7 @@ Import all public symbols from `./ui/viewport`:
   - `classifyTriangleSurface(centroid, normal, spec, pointCut?)` — classifies a triangle as `'outer'`, `'engraving-wall'`, or `'engraving-floor'`.
   - `buildCavityVertexColors(positions, normals, spec, pointCut?)` — produces warm light resin linear-RGB vertex colors with subtle AO depth tinting across outer faces, drafted walls, and floors.
 - **Guide Geometry (`guideMesh.ts`)**:
-  - `buildFaceGuideGroup(face)` / `disposeGuideGroup(group)` — builds and disposes face boundary, inscribed-circle, and crosshair overlay lines offset `+0.04 mm` along `face.frame.normal`.
+  - `buildFaceGuideGroup(face)` / `disposeGuideGroup(group)` — builds and disposes face boundary, inscribed-circle, and crosshair flat 3D ribbon strip meshes offset `+0.06 mm` along `face.frame.normal` with `depthTest: false` and `renderOrder = 10`.
 
 ## Developer / Maintainer
 

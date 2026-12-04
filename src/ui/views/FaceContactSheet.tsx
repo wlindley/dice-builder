@@ -83,8 +83,8 @@ function FaceCard({
       >
         <path
           d={card.boundaryPathD}
-          fill="rgba(56, 189, 248, 0.09)"
-          stroke="#38bdf8"
+          fill="rgba(0, 102, 255, 0.10)"
+          stroke="#0066ff"
           strokeWidth={sw}
           strokeLinejoin="round"
         />
@@ -93,12 +93,12 @@ function FaceCard({
           cy={0}
           r={card.inscribedRadiusMm}
           fill="none"
-          stroke="#fbbf24"
-          strokeOpacity={0.78}
+          stroke="#ea580c"
+          strokeOpacity={0.9}
           strokeWidth={sw * 0.85}
           strokeDasharray={`${sw * 2.8} ${sw * 2.2}`}
         />
-        <g stroke="#94a3b8" strokeOpacity={0.68} strokeWidth={sw * 0.7}>
+        <g stroke="#0f766e" strokeOpacity={0.9} strokeWidth={sw * 0.7}>
           <line x1={-card.crosshairArmMm} y1={0} x2={card.crosshairArmMm} y2={0} />
           <line x1={0} y1={-card.crosshairArmMm} x2={0} y2={card.crosshairArmMm} />
         </g>
