@@ -28,6 +28,7 @@ export function useProjectController() {
   const [viewMode, setViewMode] = useState<WorkspaceViewMode>('single');
   const [previewMode, setPreviewMode] = useState<PreviewMode>('master');
   const [showPrintPose, setShowPrintPose] = useState(false);
+  const [platterPrintPose, setPlatterPrintPose] = useState(true);
   const [orthographic, setOrthographic] = useState(false);
   const [showGuides, setShowGuides] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
@@ -60,6 +61,7 @@ export function useProjectController() {
     setSelectedFaceIndex(null);
     setPreviewMode('master');
     setShowPrintPose(false);
+    setPlatterPrintPose(true);
     setInspectorTab('set');
     setProjectRevision((r) => r + 1);
   }, []);
@@ -100,6 +102,7 @@ export function useProjectController() {
       return next;
     });
   }, []);
+  const togglePlatterPrintPose = useCallback(() => setPlatterPrintPose((prev) => !prev), []);
 
   const openSingleDie = useCallback((dieId: string) => {
     selectDie(dieId);
@@ -161,7 +164,7 @@ export function useProjectController() {
   return {
     project, activeDie, activeDieId, activePointCut, selectedFaceIndex, selectedFaceLabel,
     inspectorTab, setInspectorTab, viewMode, setViewMode, projectRevision,
-    previewMode, setPreviewMode, showPrintPose, togglePrintPose, analysisReport,
+    previewMode, setPreviewMode, showPrintPose, togglePrintPose, platterPrintPose, togglePlatterPrintPose, analysisReport,
     orthographic, setOrthographic, showGuides, toggleGuides: () => setShowGuides((v) => !v),
     exportOpen, setExportOpen, ...preview,
     appError, clearAppError: () => setAppError(null),

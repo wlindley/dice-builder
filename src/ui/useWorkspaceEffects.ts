@@ -10,13 +10,18 @@ import {
 import { stepOrderedFaceIndex } from './faceSummary';
 import { CoalescingPreviewScheduler } from './previewScheduler';
 
-export type PreviewMode = 'master' | 'blank';
+export type PreviewMode = 'master' | 'blank' | 'xray';
 
-interface PreviewJob {
+export interface PreviewJob {
   readonly project: DiceProject;
   readonly dieId: string;
   readonly previewMode: PreviewMode;
   readonly showPrintPose: boolean;
+}
+
+export interface PreviewBuildOutput {
+  readonly master: DieBuildResult;
+  readonly blank: DieBuildResult | null;
 }
 
 const AUTOSAVE_DEBOUNCE_MS = 400;
@@ -27,6 +32,37 @@ function isEditableElement(target: EventTarget | null): boolean {
   }
   const tag = target.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+}
+
+/** Runs a preview geometry job, building both master and blank sequentially for X-Ray mode. */
+export async function runPreviewBuildJob(
+  geometryClient: GeometryClient,
+  job: PreviewJob,
+): Promise<PreviewBuildOutput> {
+  const resolvedDie = resolveDieConfig(job.project, job.dieId);
+  const orientation = job.showPrintPose ? 'print' : 'canonical';
+  if (job.previewMode === 'xray') {
+    const master = await geometryClient.buildDie(job.project, job.dieId, {
+      quality: 'preview',
+      mode: 'master',
+      orientation,
+      includeFinSupports: resolvedDie.finSupports.enabled,
+    });
+    const blank = await geometryClient.buildDie(job.project, job.dieId, {
+      quality: 'preview',
+      mode: 'blank',
+      orientation,
+      includeFinSupports: false,
+    });
+    return { master, blank };
+  }
+  const master = await geometryClient.buildDie(job.project, job.dieId, {
+    quality: 'preview',
+    mode: job.previewMode,
+    orientation,
+    includeFinSupports: resolvedDie.finSupports.enabled,
+  });
+  return { master, blank: null };
 }
 
 export function useWorkerPreview(
@@ -40,9 +76,10 @@ export function useWorkerPreview(
 ) {
   const [geometryClient, setGeometryClient] = useState<GeometryClient | null>(null);
   const [buildResult, setBuildResult] = useState<DieBuildResult | null>(null);
+  const [blankBuildResult, setBlankBuildResult] = useState<DieBuildResult | null>(null);
   const [isBuilding, setIsBuilding] = useState(false);
   const [buildError, setBuildError] = useState<string | null>(null);
-  const schedulerRef = useRef<CoalescingPreviewScheduler<PreviewJob, DieBuildResult> | null>(null);
+  const schedulerRef = useRef<CoalescingPreviewScheduler<PreviewJob, PreviewBuildOutput> | null>(null);
 
   useEffect(() => {
     const client = new WorkerGeometryClient({ baseUrl: import.meta.env.BASE_URL });
@@ -64,21 +101,16 @@ export function useWorkerPreview(
 
   useEffect(() => {
     if (!geometryClient) return;
-    const scheduler = new CoalescingPreviewScheduler<PreviewJob, DieBuildResult>({
-      run: (job) => {
-        const resolvedDie = resolveDieConfig(job.project, job.dieId);
-        return geometryClient.buildDie(job.project, job.dieId, {
-          quality: 'preview',
-          mode: job.previewMode,
-          orientation: job.showPrintPose ? 'print' : 'canonical',
-          includeFinSupports: resolvedDie.finSupports.enabled,
-        });
-      },
+    const scheduler = new CoalescingPreviewScheduler<PreviewJob, PreviewBuildOutput>({
+      run: (job) => runPreviewBuildJob(geometryClient, job),
       onStart: () => {
         setIsBuilding(true);
         setBuildError(null);
       },
-      onResult: (result) => setBuildResult(result),
+      onResult: (result) => {
+        setBuildResult(result.master);
+        setBlankBuildResult(result.blank);
+      },
       onError: (err) => {
         if (err instanceof RequestCancelledError) return;
         setBuildError(err instanceof Error ? err.message : String(err));
@@ -97,7 +129,7 @@ export function useWorkerPreview(
     schedulerRef.current.enqueue({ project, dieId: activeDieId, previewMode, showPrintPose });
   }, [enabled, geometryClient, project, activeDieId, previewMode, showPrintPose]);
 
-  return { geometryClient, buildResult, isBuilding, buildError };
+  return { geometryClient, buildResult, blankBuildResult, isBuilding, buildError };
 }
 
 export interface KeyboardShortcutsConfig {
