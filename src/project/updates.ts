@@ -1,4 +1,5 @@
 import type {
+  BlankFitMode,
   DiceProject,
   DieConfig,
   FaceOverride,
@@ -10,6 +11,8 @@ import type {
 /** Patch payload for updating set-level style defaults. */
 export interface DefaultsPatch extends PartialStyleOverrides {
   readonly globalScaleFactor?: number;
+  readonly blankFitMode?: BlankFitMode;
+  readonly blankClearanceMm?: number;
   readonly blankWallThicknessMm?: number;
   readonly printability?: Readonly<Partial<PrintabilityThresholds>>;
 }

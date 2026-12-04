@@ -1,5 +1,7 @@
 export {
   SCHEMA_VERSION,
+  type BlankFitMode,
+  type BottomTipSupportKind,
   type FontRef,
   type FaceContent,
   type FinSupportConfig,

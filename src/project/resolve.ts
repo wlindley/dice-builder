@@ -6,6 +6,7 @@ import {
 import { shouldShowIndicator69 } from '../vector';
 import type {
   DiceProject,
+  DieConfig,
   FaceContent,
   ResolvedDieConfig,
   ResolvedFaceConfig,
@@ -41,6 +42,28 @@ function resolveFaceText(content: FaceContent, defaultText: string): string {
   return content.kind === 'text' ? content.value : '';
 }
 
+function computeMaxDieDepthMm(
+  shape: DieShape,
+  die: DieConfig,
+  dieEngravingDepthMm: number,
+): number {
+  let allBlank = shape.faceCount > 0;
+  for (let i = 0; i < shape.faceCount; i++) {
+    if (die.faces[String(i)]?.content?.kind !== 'blank') {
+      allBlank = false;
+      break;
+    }
+  }
+  if (allBlank) return 0;
+  let maxDepth = dieEngravingDepthMm;
+  for (const face of Object.values(die.faces)) {
+    if (face.content?.kind !== 'blank' && face.depthMm !== undefined) {
+      maxDepth = Math.max(maxDepth, face.depthMm);
+    }
+  }
+  return maxDepth;
+}
+
 /** Resolves effective die styling and size (Set defaults <- Die overrides). */
 export function resolveDieConfig(
   project: DiceProject,
@@ -51,6 +74,13 @@ export function resolveDieConfig(
   const shape = registry.byId(die.shapeId);
   const defaults = project.defaults;
   const ov = die.styleOverrides;
+  const engravingDepthMm = ov.engravingDepthMm ?? defaults.engravingDepthMm;
+  const maxDieDepthMm = computeMaxDieDepthMm(shape, die, engravingDepthMm);
+  // Round snug thickness to 1e-6 mm so decimal sums like 1.4 + 0.2 match exact values.
+  const effectiveBlankWallThicknessMm =
+    defaults.blankFitMode === 'snug'
+      ? Math.round((maxDieDepthMm + defaults.blankClearanceMm) * 1e6) / 1e6
+      : defaults.blankWallThicknessMm;
   return {
     id: die.id,
     label: die.label,
@@ -61,7 +91,7 @@ export function resolveDieConfig(
     layoutPresetId: die.layoutPresetId,
     hasSixAndNine: shape.hasSixAndNine,
     fontRef: ov.fontRef ?? defaults.fontRef,
-    engravingDepthMm: ov.engravingDepthMm ?? defaults.engravingDepthMm,
+    engravingDepthMm,
     draftAngleDeg: ov.draftAngleDeg ?? defaults.draftAngleDeg,
     fontScale: ov.fontScale ?? defaults.fontScale,
     twoDigitScale: ov.twoDigitScale ?? defaults.twoDigitScale,
@@ -73,7 +103,10 @@ export function resolveDieConfig(
     edgeProfile: ov.edgeProfile ?? defaults.edgeProfile,
     pointCut: ov.pointCut ?? defaults.pointCut,
     globalScaleFactor: defaults.globalScaleFactor,
+    blankFitMode: defaults.blankFitMode,
+    blankClearanceMm: defaults.blankClearanceMm,
     blankWallThicknessMm: defaults.blankWallThicknessMm,
+    effectiveBlankWallThicknessMm,
     finSupports: { ...defaults.finSupports, ...ov.finSupports },
     printability: defaults.printability,
   };

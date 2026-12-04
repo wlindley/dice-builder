@@ -1,8 +1,17 @@
 import type { EdgeProfile, PointCutConfig, ShapeId } from '../shapes';
 import type { Indicator69Config } from '../vector';
+import type { ProjectAssets, ProjectMetadata } from './assetTypes';
+
+export type { EmbeddedFontAsset, EmbeddedSvgAsset, ProjectAssets, ProjectMetadata } from './assetTypes';
 
 /** Current serialized project schema version. */
 export const SCHEMA_VERSION = 1 as const;
+
+/** Strategy for sizing insert-blank wall inset relative to master engravings. */
+export type BlankFitMode = 'snug' | 'custom';
+
+/** Support attachment kind under the lowest die tip in print orientation. */
+export type BottomTipSupportKind = 'tapered-pin' | 'none';
 
 /** Reference to either a bundled font or an embedded project font asset. */
 export type FontRef =
@@ -23,7 +32,14 @@ export interface FinSupportConfig {
   readonly finDepthMm: number;
   readonly finThicknessMm: number;
   readonly tipClearanceMm: number;
+  readonly bottomTipSupport: BottomTipSupportKind;
+  readonly tipContactDiameterMm: number;
+  readonly tipBaseDiameterMm: number;
+  readonly baseRaftEnabled: boolean;
+  readonly baseRaftThicknessMm: number;
+  readonly baseRaftMarginMm: number;
 }
+
 /** Resin printability validation thresholds in millimeters. */
 export interface PrintabilityThresholds {
   readonly minFeatureWidthMm: number;
@@ -46,6 +62,8 @@ export interface StyleConfig {
   readonly edgeProfile: EdgeProfile;
   readonly pointCut: PointCutConfig;
   readonly globalScaleFactor: number;
+  readonly blankFitMode: BlankFitMode;
+  readonly blankClearanceMm: number;
   readonly blankWallThicknessMm: number;
   readonly finSupports: FinSupportConfig;
   readonly printability: PrintabilityThresholds;
@@ -95,30 +113,6 @@ export interface DieConfig {
   readonly faces: Readonly<Record<string, FaceOverride>>;
 }
 
-/** Self-contained embedded font binary payload. */
-export interface EmbeddedFontAsset {
-  readonly familyName: string;
-  readonly format: 'ttf' | 'otf' | 'woff';
-  readonly base64: string;
-  readonly sha256: string;
-}
-
-/** Self-contained embedded SVG artwork payload. */
-export interface EmbeddedSvgAsset {
-  readonly name: string;
-  readonly sourceXml: string;
-}
-
-/** Embedded binary and vector assets stored in the project file. */
-export interface ProjectAssets {
-  readonly fonts: Readonly<Record<string, EmbeddedFontAsset>>;
-  readonly svgs: Readonly<Record<string, EmbeddedSvgAsset>>;
-}
-/** Human-readable project metadata. */
-export interface ProjectMetadata {
-  readonly name: string;
-  readonly description: string;
-}
 /** Root serializable dice set project document. */
 export interface DiceProject {
   readonly schemaVersion: 1;
@@ -151,7 +145,10 @@ export interface ResolvedDieConfig {
   readonly edgeProfile: EdgeProfile;
   readonly pointCut: PointCutConfig;
   readonly globalScaleFactor: number;
+  readonly blankFitMode: BlankFitMode;
+  readonly blankClearanceMm: number;
   readonly blankWallThicknessMm: number;
+  readonly effectiveBlankWallThicknessMm: number;
   readonly finSupports: FinSupportConfig;
   readonly printability: PrintabilityThresholds;
 }

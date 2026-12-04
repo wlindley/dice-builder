@@ -7,7 +7,7 @@ Layer 1 module defining the serializable `DiceProject` domain model, Set -> Die 
 Import all public APIs from `./project`:
 
 - **Templates (`templates.ts`)**:
-  - `createDefaultStyleConfig()` — resin-printable defaults (`open-sans-bold`, `0.8 mm` engraving depth, `0°` draft angle, dot 6/9 indicator, sharp edges, no point cut, `finSupports` at `2.0 mm` depth / `0.45 mm` thickness / `0.5 mm` tip clearance).
+  - `createDefaultStyleConfig()` — resin-printable defaults (`open-sans-bold`, `0.8 mm` engraving depth, `0°` draft angle, dot 6/9 indicator, sharp edges, no point cut, `blankFitMode: 'snug'` with `0.2 mm` clearance, `finSupports` at `2.0 mm` depth / `0.45 mm` thickness / `0.5 mm` tip clearance, `'tapered-pin'` tip support `0.45 -> 1.6 mm`, optional base raft).
   - `createDieConfig(shapeId, registry?, customId?)` — instantiates a `DieConfig` from a registered `DieShape`.
   - `createStandardSetProject(name?, registry?)` — creates the standard 7-piece polyhedral dice set (`d4-tetra`, `d6-cube`, `d8-octa`, `d10-trap`, `d100-trap`, `d12-dodeca`, `d20-icosa`).
   - `createExtendedMasterSetProject(name?, registry?)` — creates the 10-piece Extended Master Set (`EXTENDED_SET_SHAPE_IDS`, adding `d4-crystal`, `d4-shard`, `d12-rhombic`).
@@ -17,7 +17,7 @@ Import all public APIs from `./project`:
   - `createAssetId(prefix, name, existingIds)` — deterministic, collision-free asset id generator.
   - `addEmbeddedFontAsset` / `addEmbeddedSvgAsset` / `removeEmbeddedSvgAsset` — immutable asset library helpers with `sha256` / `sourceXml` deduplication and dangling SVG face-ref cleanup.
 - **Resolution & Updates (`resolve.ts`, `updates.ts`)**:
-  - `resolveDieConfig(project, dieId, registry?)` — computes effective size (`sizeMm * globalScaleFactor`) and merges `defaults <- die.styleOverrides`.
+  - `resolveDieConfig(project, dieId, registry?)` — computes effective size (`sizeMm * globalScaleFactor`), merges `defaults <- die.styleOverrides`, and derives `effectiveBlankWallThicknessMm` (`maxDieDepthMm + blankClearanceMm` in `'snug'` mode, `blankWallThicknessMm` in `'custom'` mode).
   - `resolveFaceConfig(project, dieId, faceIndex, defaultText, registry?)` — merges `ResolvedDieConfig <- die.faces[faceIndex]`, resolving `FaceContent` (`number`, `text`, `symbol`, `svg`, `blank`) and forcing `text: ''` / `showIndicator69: false` for non-textual faces.
   - `updateProjectDefaults`, `updateDie`, `updateFaceOverride`, `clearFaceOverride`, `addDieToProject`, `removeDieFromProject` — pure immutable project update helpers.
 - **Canonical Persistence (`serialize.ts`)**:
