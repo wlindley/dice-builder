@@ -6,7 +6,7 @@ Interactive 3D WebGL viewport & Face-Normal Inspector for Dice Builder.
 
 Import all public symbols from `./ui/viewport`:
 
-- **`DiceViewport`**: React component accepting `DiceViewportProps` (`buildResult`, `pointCut`, `isBuilding`, `buildError`, `selectedFaceIndex`, `selectedFaceLabel`, `onSelectFace`, `orthographic`, `onSetOrthographic`, `showGuides`, `onToggleGuides`).
+- **`DiceViewport`**: React component accepting `DiceViewportProps` (`buildResult`, `pointCut`, `analysisReport`, `previewMode`, `onSetPreviewMode`, `showPrintPose`, `onTogglePrintPose`, `isBuilding`, `buildError`, `selectedFaceIndex`, `selectedFaceLabel`, `onSelectFace`, `orthographic`, `onSetOrthographic`, `showGuides`, `onToggleGuides`).
 - **Pure Camera & Picking Math (`cameraMath.ts`)**:
   - `computeFaceNormalPose(face, dieRadiusMm, distanceFactor?)` — computes a right-handed camera pose along `face.frame.normal` with `up = face.frame.vAxis`.
   - `matchPointToFaceIndex(spec, worldPoint, worldNormal?)` — maps a 3D surface hit point (and optional normal) to its `FaceSpec.faceIndex`.
@@ -15,7 +15,7 @@ Import all public symbols from `./ui/viewport`:
   - `classifyTriangleSurface(centroid, normal, spec, pointCut?)` — classifies a triangle as `'outer'`, `'engraving-wall'`, or `'engraving-floor'`.
   - `buildCavityVertexColors(positions, normals, spec, pointCut?)` — produces warm light resin linear-RGB vertex colors with subtle AO depth tinting across outer faces, drafted walls, and floors.
 - **Guide Geometry (`guideMesh.ts`)**:
-  - `buildFaceGuideGroup(face)` / `disposeGuideGroup(group)` — builds and disposes face boundary, inscribed-circle, and crosshair flat 3D ribbon strip meshes offset `+0.06 mm` along `face.frame.normal` with `depthTest: false` and `renderOrder = 10`.
+  - `buildFaceGuideGroup(face, safeMarginPolygon2D?, hasMarginIssue?)` / `disposeGuideGroup(group)` — builds and disposes face boundary, inscribed-circle, crosshair, and optional safe-margin (`#16a34a` / `#dc2626`) flat 3D ribbon strip meshes offset `+0.06 mm` along `face.frame.normal` with `depthTest: false` and `renderOrder = 10`.
 
 ## Developer / Maintainer
 

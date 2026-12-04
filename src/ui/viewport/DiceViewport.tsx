@@ -4,16 +4,21 @@ import { computeDefaultOrbitPose, syncCameraForModeSwitch } from './cameraFramin
 import { computeBoundingRadius, computeFaceNormalPose } from './cameraMath';
 import { createCameraTween } from './cameraTween';
 import { buildFaceGuideGroup, disposeGuideGroup } from './guideMesh';
-import { buildCrispBufferGeometry } from './sceneBuilder';
+import { updateDiePreviewMesh } from './sceneBuilder';
 import type { DiceViewportProps } from './types';
 import { ViewportHud } from './ViewportHud';
 import { ViewportRuntime } from './viewportRuntime';
 
-/** Interactive 3D WebGL viewport with face-normal snapping and alignment guides. */
+/** Interactive 3D WebGL viewport with face-normal snapping, preview toggles, and alignment guides. */
 export function DiceViewport(props: DiceViewportProps) {
   const {
     buildResult,
     pointCut,
+    analysisReport,
+    previewMode = 'master',
+    onSetPreviewMode,
+    showPrintPose = false,
+    onTogglePrintPose,
     isBuilding,
     buildError,
     selectedFaceIndex,
@@ -28,8 +33,8 @@ export function DiceViewport(props: DiceViewportProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const runtimeRef = useRef<ViewportRuntime | null>(null);
   const hasFramedRef = useRef(false);
-  const latestRef = useRef({ buildResult, selectedFaceIndex, onSelectFace });
-  latestRef.current = { buildResult, selectedFaceIndex, onSelectFace };
+  const latestRef = useRef({ buildResult, selectedFaceIndex, onSelectFace, showPrintPose });
+  latestRef.current = { buildResult, selectedFaceIndex, onSelectFace, showPrintPose };
 
   const dieId = buildResult?.dieId ?? null;
   const shapeId = buildResult?.spec.shapeId ?? null;
@@ -38,7 +43,8 @@ export function DiceViewport(props: DiceViewportProps) {
     const container = containerRef.current;
     if (!container) return;
     const runtime = new ViewportRuntime(container, orthographic, {
-      getSpec: () => latestRef.current.buildResult?.spec ?? null,
+      getSpec: () =>
+        latestRef.current.showPrintPose ? null : (latestRef.current.buildResult?.spec ?? null),
       onSelectFace: (idx) => latestRef.current.onSelectFace(idx),
     });
     runtimeRef.current = runtime;
@@ -51,18 +57,20 @@ export function DiceViewport(props: DiceViewportProps) {
   useEffect(() => {
     const runtime = runtimeRef.current;
     if (!runtime) return;
-    runtime.rig.dieMesh.geometry.dispose();
     if (!buildResult) {
+      runtime.rig.dieMesh.geometry.dispose();
       runtime.rig.dieMesh.geometry = new THREE.BufferGeometry();
       runtime.rig.dieMesh.visible = false;
       return;
     }
-    runtime.rig.dieMesh.geometry = buildCrispBufferGeometry(
+    const useCavityShading = previewMode !== 'blank' && !showPrintPose;
+    updateDiePreviewMesh(
+      runtime.rig.dieMesh,
       buildResult.mesh,
       buildResult.spec,
       pointCut,
+      useCavityShading,
     );
-    runtime.rig.dieMesh.visible = true;
     runtime.rig.grid.position.y = buildResult.mesh.bounds.min.y - 1.5;
 
     if (!hasFramedRef.current && latestRef.current.selectedFaceIndex === null) {
@@ -76,7 +84,7 @@ export function DiceViewport(props: DiceViewportProps) {
         performance.now(),
       );
     }
-  }, [buildResult, pointCut]);
+  }, [buildResult, pointCut, previewMode, showPrintPose]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
@@ -95,7 +103,9 @@ export function DiceViewport(props: DiceViewportProps) {
   useEffect(() => {
     const runtime = runtimeRef.current;
     const currentBuild = latestRef.current.buildResult;
-    if (!runtime || !currentBuild || selectedFaceIndex === null) return;
+    if (!runtime || !currentBuild || selectedFaceIndex === null || latestRef.current.showPrintPose) {
+      return;
+    }
     const face = currentBuild.spec.faces.find((f) => f.faceIndex === selectedFaceIndex);
     if (!face) return;
     const pose = computeFaceNormalPose(face, computeBoundingRadius(currentBuild.spec));
@@ -112,12 +122,17 @@ export function DiceViewport(props: DiceViewportProps) {
     const runtime = runtimeRef.current;
     if (!runtime) return;
     disposeGuideGroup(runtime.rig.guideSlot);
-    if (!showGuides || !buildResult || selectedFaceIndex === null) return;
+    if (!showGuides || showPrintPose || !buildResult || selectedFaceIndex === null) return;
     const face = buildResult.spec.faces.find((f) => f.faceIndex === selectedFaceIndex);
-    if (face) {
-      runtime.rig.guideSlot.add(buildFaceGuideGroup(face));
-    }
-  }, [buildResult, selectedFaceIndex, showGuides]);
+    if (!face) return;
+    const matchingReport = analysisReport?.dieId === buildResult.dieId ? analysisReport : null;
+    const faceSummary = matchingReport?.faces.find((f) => f.faceIndex === selectedFaceIndex);
+    const hasMarginIssue =
+      faceSummary?.issues.some((issue) => issue.code === 'SAFE_MARGIN') ?? false;
+    runtime.rig.guideSlot.add(
+      buildFaceGuideGroup(face, faceSummary?.safeMarginPolygon2D, hasMarginIssue),
+    );
+  }, [buildResult, analysisReport, selectedFaceIndex, showGuides, showPrintPose]);
 
   const handleResetOrbit = useCallback(() => {
     onSelectFace(null);
@@ -139,6 +154,11 @@ export function DiceViewport(props: DiceViewportProps) {
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
       <ViewportHud
         buildResult={buildResult}
+        analysisReport={analysisReport}
+        previewMode={previewMode}
+        onSetPreviewMode={onSetPreviewMode}
+        showPrintPose={showPrintPose}
+        onTogglePrintPose={onTogglePrintPose}
         isBuilding={isBuilding}
         buildError={buildError}
         selectedFaceIndex={selectedFaceIndex}
