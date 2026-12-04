@@ -1,5 +1,5 @@
 import { zipSync, type Zippable } from 'fflate';
-import { sanitizeFilename } from './meshHelpers';
+import { assertManifoldEntry, sanitizeFilename } from './meshHelpers';
 import { ObjExporter } from './objExporter';
 import { BinaryStlExporter } from './stlExporter';
 import type { ExportFormatId, MeshExporter, NamedMeshEntry } from './types';
@@ -40,15 +40,6 @@ export const defaultExporterRegistry = new ExporterRegistry([
   new ObjExporter(),
 ]);
 
-function assertValidEntry(entry: NamedMeshEntry): void {
-  if (entry.validation !== undefined && !entry.validation.isManifold) {
-    const detail = entry.validation.errors.join('; ');
-    throw new Error(
-      `Refusing to export non-manifold mesh "${entry.fileName}"${detail ? `: ${detail}` : ''}`,
-    );
-  }
-}
-
 function resolveArchiveFilename(rawName: string, extension: string): string {
   const safe = sanitizeFilename(rawName);
   return safe.endsWith(extension) ? safe : `${safe}${extension}`;
@@ -68,7 +59,7 @@ export function buildSetZipArchive(
 
   const archive: Zippable = {};
   for (const entry of entries) {
-    assertValidEntry(entry);
+    assertManifoldEntry(entry);
     const archiveName = resolveArchiveFilename(entry.fileName, exporter.extension);
     if (Object.prototype.hasOwnProperty.call(archive, archiveName)) {
       throw new Error(`Duplicate archive filename: "${archiveName}"`);

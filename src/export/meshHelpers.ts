@@ -1,5 +1,6 @@
 import type { IndexedMesh } from '../geometry';
-import { Vec3 } from '../math';
+import { BoundingBox3D, Vec3 } from '../math';
+import type { NamedMeshEntry } from './types';
 
 /** Unpacked vertices, 0-based vertex indices, and outward unit normal for one triangle. */
 export interface UnpackedTriangle {
@@ -72,4 +73,44 @@ export function sanitizeFilename(raw: string): string {
     .replace(/-+/g, '-')
     .replace(/^[._-]+|[._-]+$/g, '');
   return slug.length > 0 ? slug : 'dice';
+}
+
+/** Rejects any entry whose validation report explicitly marks it non-manifold. */
+export function assertManifoldEntry(entry: NamedMeshEntry): void {
+  if (entry.validation !== undefined && !entry.validation.isManifold) {
+    const detail = entry.validation.errors.join('; ');
+    throw new Error(
+      `Refusing to export non-manifold mesh "${entry.fileName}"${detail ? `: ${detail}` : ''}`,
+    );
+  }
+}
+
+function normalizeSignedZero(value: number): number {
+  // Collapse IEEE-754 -0 to +0 so exact z = 0 checks never trip on signed zero.
+  return value === 0 ? 0 : value;
+}
+
+/** Computes an exact BoundingBox3D from a packed xyz Float32Array. */
+export function computePositionsBounds(positions: Float32Array): BoundingBox3D {
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i]!;
+    const y = positions[i + 1]!;
+    const z = positions[i + 2]!;
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    minZ = Math.min(minZ, z);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+    maxZ = Math.max(maxZ, z);
+  }
+  return new BoundingBox3D(
+    new Vec3(normalizeSignedZero(minX), normalizeSignedZero(minY), normalizeSignedZero(minZ)),
+    new Vec3(normalizeSignedZero(maxX), normalizeSignedZero(maxY), normalizeSignedZero(maxZ)),
+  );
 }

@@ -15,14 +15,18 @@ Import all public APIs from `./export`:
   - `ExporterRegistry` and `defaultExporterRegistry` — polymorphic lookup via `byFormat(id)` and `.all`.
   - `sanitizeFilename(raw)` — lowercase ASCII-safe slug preserving `_`, `-`, and single `.`.
   - `buildSetZipArchive(entries, exporter)` — rejects non-manifold entries (when `validation` is provided) and synchronously builds a `.zip` archive via `fflate`.
+- **Combined Build-Plate (`buildPlate.ts`)**:
+  - `BuildPlateOptions` (`gapMm = 4`, `maxPerRow = 5`).
+  - `arrangeBuildPlateMesh(entries, options)` — validates entries, packs dice into centered XY rows resting flat on `z = 0`, and returns one merged `IndexedMesh` ready for STL/OBJ export.
 
 ## Developer / Maintainer
 
-- **DAG Rule**: Layer 3 module — depends **only** on `src/geometry` (type-only imports `IndexedMesh` and `MeshValidationReport`), `src/math` (`Vec3`), and `fflate`. Never import higher layers, React, Three.js, or DOM download APIs.
+- **DAG Rule**: Layer 3 module — depends **only** on `src/geometry` (type-only imports `IndexedMesh` and `MeshValidationReport`), `src/math` (`BoundingBox3D`, `Vec3`), and `fflate`. Never import higher layers, React, Three.js, or DOM download APIs.
 - **Internal Structure**:
-  - `meshHelpers.ts` centralizes mesh buffer validation (`assertExportableMesh`), bounds-checked vertex/triangle unpacking, facet normal computation (falling back to `(0, 0, 0)` on zero-area facets), and `sanitizeFilename` so `objExporter.ts` and `zipBuilder.ts` remain acyclic.
+  - `meshHelpers.ts` centralizes mesh buffer validation (`assertExportableMesh`), manifold entry validation (`assertManifoldEntry`), bounds-checked vertex/triangle unpacking, `computePositionsBounds`, facet normal computation (falling back to `(0, 0, 0)` on zero-area facets), and `sanitizeFilename` so `objExporter.ts`, `zipBuilder.ts`, and `buildPlate.ts` remain acyclic.
 - **Invariants**:
   - Binary STL header deliberately avoids starting with `"solid"` so strict STL parsers never misclassify it as ASCII STL.
   - Wavefront OBJ avoids array spreading on large triangle lists to prevent call-stack limits on high-poly engraved dice, and normalizes `-0.00000` to `0.00000`.
-  - `buildSetZipArchive` rejects empty entry lists, duplicate archive filenames after sanitization, and any entry whose `validation.isManifold` is `false`.
+  - `buildSetZipArchive` and `arrangeBuildPlateMesh` reject empty entry lists and any entry whose `validation.isManifold` is `false`.
+  - `arrangeBuildPlateMesh` normalizes signed `-0` to `+0` and computes `bounds` directly from the merged `Float32Array` positions so `bounds.min.z === 0` holds across all valid inputs.
 - **Testing**: Run `npm run typecheck` and `npm test`.
