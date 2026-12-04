@@ -85,6 +85,11 @@ describe('serializeProject & deserializeProject', () => {
       pointCut: { kind: 'flat', cutDepthMm: 0.5, scope: 'by-group', groups: ['bottom-tip', 'pole'] },
     });
     expect(deserializeProject(serializeProject(byGroup))).toEqual(byGroup);
+
+    const zeroFin = updateProjectDefaults(rich, {
+      finSupports: { ...rich.defaults.finSupports, finDepthMm: 0 },
+    });
+    expect(deserializeProject(serializeProject(zeroFin))).toEqual(zeroFin);
   });
 
   it('rejects malformed JSON, non-object root, and unsupported schemaVersion', () => {

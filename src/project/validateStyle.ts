@@ -37,7 +37,7 @@ const PARTIAL_INDICATOR_SPECS: ReadonlyArray<readonly [string, FieldValidator]> 
 
 const PARTIAL_FIN_SPECS: ReadonlyArray<readonly [string, FieldValidator]> = [
   ['enabled', asBoolean],
-  ['finDepthMm', asPositiveNumber],
+  ['finDepthMm', asNonNegativeNumber],
   ['finThicknessMm', asPositiveNumber],
   ['tipClearanceMm', asNonNegativeNumber],
 ];
@@ -123,7 +123,7 @@ export function validateFinSupports(value: unknown, path: string): FinSupportCon
   const obj = asRecord(value, path);
   return {
     enabled: asBoolean(obj['enabled'], `${path}.enabled`),
-    finDepthMm: asPositiveNumber(obj['finDepthMm'], `${path}.finDepthMm`),
+    finDepthMm: asNonNegativeNumber(obj['finDepthMm'], `${path}.finDepthMm`),
     finThicknessMm: asPositiveNumber(obj['finThicknessMm'], `${path}.finThicknessMm`),
     tipClearanceMm: asNonNegativeNumber(obj['tipClearanceMm'], `${path}.tipClearanceMm`),
   };

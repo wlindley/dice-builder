@@ -72,7 +72,8 @@ function attachFinSupports(
   let fins: Manifold | null = null;
   let keepBody = false;
   try {
-    const rawFins = buildFinSupports(wasm, spec, finConfig);
+    const minDieZ = orientation === 'print' ? orientedBody.boundingBox().min[2] : undefined;
+    const rawFins = buildFinSupports(wasm, spec, finConfig, minDieZ);
     if (!rawFins) {
       keepBody = true;
       return orientedBody;
