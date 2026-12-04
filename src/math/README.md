@@ -10,7 +10,7 @@ Import all public primitives from `./math`:
 - **Frames & Spatial Primitives (`frame.ts`)**:
   - `Plane` — unit-normal half-space (`normal.dot(p) <= distance`), `Plane.fromPointAndNormal`, `signedDistanceTo`.
   - `FaceFrame` — right-handed orthonormal 2D-in-3D basis (`uAxis.cross(vAxis) == normal`), `fromNormalAndHintUp`, `toWorld`, `toLocal`, `toMat4ColumnMajor` (16-element column-major matrix compatible with `manifold-3d` and Three.js).
-  - `Quaternion` — unit rotation quaternion (`identity`, `fromAxisAngle`, `fromUnitVectors`, `rotateVec3`, `multiply`, `toMat4ColumnMajor`).
+  - `Quaternion` — unit rotation quaternion (`identity`, `fromAxisAngle`, `fromUnitVectors`, `rotateVec3`, `inverse`, `multiply`, `toMat4ColumnMajor`).
 - **Bounds & Polygons (`polygon.ts`)**:
   - `BoundingBox2D`, `BoundingBox3D` — axis-aligned bounds with `fromPoints`, `center`, `width`/`height` or `size`.
   - `Polygon2D` — immutable polygon with CCW `outer` ring and CW `holes`.

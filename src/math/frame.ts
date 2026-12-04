@@ -46,11 +46,7 @@ export class FaceFrame {
     this.vAxis = vAxis;
   }
 
-  public static fromNormalAndHintUp(
-    origin: Vec3,
-    normal: Vec3,
-    hintUp: Vec3,
-  ): FaceFrame {
+  public static fromNormalAndHintUp(origin: Vec3, normal: Vec3, hintUp: Vec3): FaceFrame {
     const n = normal.normalized();
     const effectiveUp = selectHintUp(n, hintUp);
     const u = effectiveUp.cross(n).normalized();
@@ -140,6 +136,17 @@ export class Quaternion {
     return v.add(t.scale(this.w)).add(qVec.cross(t));
   }
 
+  public inverse(): Quaternion {
+    const lenSq = this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w;
+    if (lenSq <= 0) {
+      throw new Error('Cannot invert a zero-length quaternion');
+    }
+    if (Math.abs(lenSq - 1) <= 1e-12) {
+      return new Quaternion(-this.x, -this.y, -this.z, this.w);
+    }
+    return Quaternion.normalizedFrom(-this.x, -this.y, -this.z, this.w);
+  }
+
   public multiply(o: Quaternion): Quaternion {
     return Quaternion.normalizedFrom(
       this.w * o.x + this.x * o.w + this.y * o.z - this.z * o.y,
@@ -150,16 +157,9 @@ export class Quaternion {
   }
 
   public toMat4ColumnMajor(): readonly number[] {
-    const xx = this.x * this.x;
-    const yy = this.y * this.y;
-    const zz = this.z * this.z;
-    const xy = this.x * this.y;
-    const xz = this.x * this.z;
-    const yz = this.y * this.z;
-    const wx = this.w * this.x;
-    const wy = this.w * this.y;
-    const wz = this.w * this.z;
-
+    const xx = this.x * this.x, yy = this.y * this.y, zz = this.z * this.z;
+    const xy = this.x * this.y, xz = this.x * this.z, yz = this.y * this.z;
+    const wx = this.w * this.x, wy = this.w * this.y, wz = this.w * this.z;
     return [
       1 - 2 * (yy + zz), 2 * (xy + wz), 2 * (xz - wy), 0,
       2 * (xy - wz), 1 - 2 * (xx + zz), 2 * (yz + wx), 0,
@@ -168,12 +168,7 @@ export class Quaternion {
     ];
   }
 
-  private static normalizedFrom(
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-  ): Quaternion {
+  private static normalizedFrom(x: number, y: number, z: number, w: number): Quaternion {
     const len = Math.hypot(x, y, z, w);
     return new Quaternion(x / len, y / len, z / len, w / len);
   }

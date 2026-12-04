@@ -46,28 +46,16 @@ describe('FaceFrame', () => {
   });
 
   it('falls back deterministically when hintUp is collinear with normal or zero', () => {
-    const zFrame = FaceFrame.fromNormalAndHintUp(
-      new Vec3(0, 0, 0),
-      new Vec3(0, 0, 1),
-      new Vec3(0, 0, 1),
-    );
+    const zFrame = FaceFrame.fromNormalAndHintUp(new Vec3(0, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 0, 1));
     expect(zFrame.uAxis.cross(zFrame.vAxis).equals(zFrame.normal)).toBe(true);
     expect(zFrame.uAxis.length).toBeCloseTo(1, 12);
     expect(zFrame.vAxis.length).toBeCloseTo(1, 12);
 
-    const yFrame = FaceFrame.fromNormalAndHintUp(
-      new Vec3(0, 0, 0),
-      new Vec3(0, 1, 0),
-      new Vec3(0, -1, 0),
-    );
+    const yFrame = FaceFrame.fromNormalAndHintUp(new Vec3(0, 0, 0), new Vec3(0, 1, 0), new Vec3(0, -1, 0));
     expect(yFrame.uAxis.cross(yFrame.vAxis).equals(yFrame.normal)).toBe(true);
     expect(yFrame.uAxis.dot(yFrame.vAxis)).toBeCloseTo(0, 12);
 
-    const zeroHintFrame = FaceFrame.fromNormalAndHintUp(
-      new Vec3(0, 0, 0),
-      new Vec3(1, 1, 1),
-      new Vec3(0, 0, 0),
-    );
+    const zeroHintFrame = FaceFrame.fromNormalAndHintUp(new Vec3(0, 0, 0), new Vec3(1, 1, 1), new Vec3(0, 0, 0));
     expect(zeroHintFrame.uAxis.cross(zeroHintFrame.vAxis).equals(zeroHintFrame.normal)).toBe(true);
 
     expect(() =>
@@ -159,5 +147,24 @@ describe('Quaternion', () => {
     const mat = combined.toMat4ColumnMajor();
     expect(mat).toHaveLength(16);
     expect(applyMat4(mat, v).equals(expected, 1e-12)).toBe(true);
+  });
+
+  it('computes inverse for unit and non-unit quaternions and rejects zero quaternion', () => {
+    const q = Quaternion.fromAxisAngle(new Vec3(1, -2, 3), 1.1);
+    const inv = q.inverse();
+    expect(inv).toEqual(new Quaternion(-q.x, -q.y, -q.z, q.w));
+    const prod = q.multiply(inv);
+    expect([prod.x, prod.y, prod.z, prod.w]).toEqual([
+      expect.closeTo(0, 12), expect.closeTo(0, 12), expect.closeTo(0, 12), expect.closeTo(1, 12),
+    ]);
+    const v = new Vec3(4, -5, 6);
+    expect(inv.rotateVec3(q.rotateVec3(v)).equals(v, 1e-12)).toBe(true);
+
+    const nonUnit = new Quaternion(1, 2, 3, 4);
+    const nonUnitProd = nonUnit.multiply(nonUnit.inverse());
+    expect([nonUnitProd.x, nonUnitProd.y, nonUnitProd.z, nonUnitProd.w]).toEqual([
+      expect.closeTo(0, 12), expect.closeTo(0, 12), expect.closeTo(0, 12), expect.closeTo(1, 12),
+    ]);
+    expect(() => new Quaternion(0, 0, 0, 0).inverse()).toThrow(/zero-length/i);
   });
 });
