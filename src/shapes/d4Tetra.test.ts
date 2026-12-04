@@ -23,8 +23,10 @@ describe('D4TetraShape', () => {
     expect(spec.vertices).toHaveLength(4);
 
     // Every vertex is an acute tip (60 deg face corner / ~70.5 deg apex).
+    expect(spec.allowPointCut).toBe(true);
     for (const v of spec.vertices) {
       expect(v.isAcuteTip).toBe(true);
+      expect(v.group).toBe('tip');
       expect(v.minEdgeAngleDeg).toBeCloseTo(60, 5);
       for (const plane of spec.halfSpaces) {
         expect(plane.signedDistanceTo(v.position)).toBeLessThanOrEqual(1e-7);

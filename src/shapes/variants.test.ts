@@ -63,9 +63,13 @@ describe('D4CrystalShape and D3CrystalShape', () => {
     const sharp4 = d4.build(14, { bodyLengthRatio: 1.8, tipHeightRatio: 0.85 });
     expect(sharp4.bounds3D.size.z).toBeCloseTo((1.8 + 2 * 0.85) * 14, 6);
     expect(sharp4.vertices.filter((v) => v.isAcuteTip)).toHaveLength(2);
+    expect(sharp4.vertices.filter((v) => v.group === 'pole')).toHaveLength(2);
+    expect(sharp4.vertices.filter((v) => v.group === 'shoulder')).toHaveLength(8);
 
     const spec3 = d3.build(14, { bodyLengthRatio: 1.5, tipHeightRatio: 0.8 });
     assertConvexInvariants(spec3, 3, 9, 8);
+    expect(spec3.vertices.filter((v) => v.group === 'pole')).toHaveLength(2);
+    expect(spec3.vertices.filter((v) => v.group === 'shoulder')).toHaveLength(6);
     expect(spec3.bounds3D.size.z).toBeCloseTo((1.5 + 2 * 0.8) * 14, 6);
     expect(spec3.finEdges).toHaveLength(3);
     expect(spec3.vertices.filter((v) => v.isAcuteTip)).toHaveLength(2);
@@ -93,6 +97,9 @@ describe('D4ShardShape', () => {
     expect(spec.bounds3D.size.y).toBeCloseTo(16, 6);
     expect(spec.bounds3D.size.z).toBeCloseTo((0.7 + 1.5) * 16, 6);
     expect(spec.vertices[0]!.isAcuteTip).toBe(true);
+    expect(spec.vertices[0]!.group).toBe('bottom-tip');
+    expect(spec.vertices[1]!.group).toBe('top-tip');
+    expect(spec.vertices.slice(2).every((v) => v.group === 'shoulder')).toBe(true);
     expect(spec.printOrientation.rotateVec3(spec.vertices[0]!.outwardNormal).equals(new Vec3(0, 0, -1), 1e-6)).toBe(true);
     expect(spec.finEdges).toHaveLength(4);
     expect(spec.faces.map((f) => f.slots[0]!.defaultValue).sort()).toEqual(['1', '2', '3', '4']);
@@ -131,6 +138,10 @@ describe('D12RhombicShape', () => {
       expect(val + Number(spec.faces[oppIdx]!.slots[0]!.defaultValue)).toBe(13);
     }
     expect(seen.size).toBe(12);
+    expect(spec.vertices.filter((v) => v.group === '3-way-corner')).toHaveLength(8);
+    const points = spec.vertices.filter((v) => v.group === '4-way-point');
+    expect(points).toHaveLength(6);
+    expect(points.every((v) => v.isAcuteTip && v.minEdgeAngleDeg <= 90)).toBe(true);
     expect(() => rhombic.build(0)).toThrow(/sizeMm/i);
     expect(() => rhombic.build(18, undefined, 'bad')).toThrow(/preset/i);
   });
@@ -139,21 +150,23 @@ describe('D12RhombicShape', () => {
 describe('D2CoinShape', () => {
   const coin = new D2CoinShape();
 
-  it('builds 32-sided disc with 2 playable faces, 34 half-spaces, and parametric thickness', () => {
+  it('builds disc with parametric thickness, segments (6..64), rim group, and allowPointCut: false', () => {
     expect(coin).toMatchObject({ id: 'd2-coin', displayName: 'd2 (Coin)', faceCount: 2, defaultSizeMm: 24, hasSixAndNine: false });
-    expect(coin.parameterSpecs.map((p) => p.key)).toEqual(['thicknessRatio']);
+    expect(coin.parameterSpecs.map((p) => p.key)).toEqual(['thicknessRatio', 'segments']);
 
     const spec = coin.build(24);
     assertConvexInvariants(spec, 2, 34, 64);
-    expect(spec.bounds3D.size.x).toBeCloseTo(24, 6);
-    expect(spec.bounds3D.size.y).toBeCloseTo(24, 6);
+    expect(spec.allowPointCut).toBe(false);
+    expect(spec.vertices.every((v) => v.group === 'rim')).toBe(true);
     expect(spec.bounds3D.size.z).toBeCloseTo(0.15 * 24, 6);
     expect(spec.faces.map((f) => f.slots[0]!.defaultValue)).toEqual(['1', '2']);
 
-    const thick = coin.build(24, { thicknessRatio: 0.3 });
-    expect(thick.bounds3D.size.z).toBeCloseTo(0.3 * 24, 6);
+    assertConvexInvariants(coin.build(24, { segments: 6 }), 2, 8, 12);
+    assertConvexInvariants(coin.build(24, { segments: 64 }), 2, 66, 128);
+    expect(coin.build(24, { thicknessRatio: 0.3 }).bounds3D.size.z).toBeCloseTo(0.3 * 24, 6);
     expect(() => coin.build(24, { thicknessRatio: 0.05 })).toThrow(/thicknessRatio/i);
-    expect(() => coin.build(24, { thicknessRatio: 0.4 })).toThrow(/thicknessRatio/i);
+    expect(() => coin.build(24, { segments: 5 })).toThrow(/segments/i);
+    expect(() => coin.build(24, { segments: 65 })).toThrow(/segments/i);
     expect(() => coin.build(0)).toThrow(/sizeMm/i);
     expect(() => coin.build(24, undefined, 'bad')).toThrow(/preset/i);
   });

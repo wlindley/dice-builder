@@ -12,8 +12,10 @@ function assertConvexPolyhedronInvariants(
   expect(spec.faces).toHaveLength(expectedFaces);
   expect(spec.halfSpaces).toHaveLength(expectedFaces);
   expect(spec.vertices).toHaveLength(expectedVertices);
+  expect(spec.allowPointCut).toBe(true);
 
   for (const v of spec.vertices) {
+    expect(v.group).toBe('corner');
     expect(v.outwardNormal.length).toBeCloseTo(1, 7);
     for (const plane of spec.halfSpaces) {
       expect(plane.signedDistanceTo(v.position)).toBeLessThanOrEqual(1e-7);

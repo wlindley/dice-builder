@@ -120,8 +120,12 @@ describe('D10TrapShape and D100TrapShape', () => {
     ]);
   });
 
-  it('exposes standard and vertical presets on D100TrapShape with 0° and 90° slot rotations', () => {
-    expect(d100.layoutPresets.map((p) => p.id)).toEqual(['standard', 'vertical']);
+  it('exposes standard, vertical, and vertical-inverted presets on D100TrapShape with 0°, 90°, and -90° rotations', () => {
+    expect(d100.layoutPresets.map((p) => p.id)).toEqual([
+      'standard',
+      'vertical',
+      'vertical-inverted',
+    ]);
     expect(d10.layoutPresets.map((p) => p.id)).toEqual(['standard']);
 
     const standardSpec = d100.build(16, undefined, 'standard');
@@ -130,6 +134,12 @@ describe('D10TrapShape and D100TrapShape', () => {
     const verticalSpec = d100.build(16, { stretch: 1.15 }, 'vertical');
     assertKiteGeometryInvariants(verticalSpec, 16);
     expect(verticalSpec.faces.every((f) => f.slots[0]!.rotationDeg === 90)).toBe(true);
+
+    const invertedSpec = d100.build(16, { stretch: 1.15 }, 'vertical-inverted');
+    assertKiteGeometryInvariants(invertedSpec, 16);
+    expect(invertedSpec.faces.every((f) => f.slots[0]!.rotationDeg === -90)).toBe(true);
+    expect(invertedSpec.vertices.slice(0, 2).every((v) => v.group === 'pole')).toBe(true);
+    expect(invertedSpec.vertices.slice(2).every((v) => v.group === 'equator')).toBe(true);
   });
 
   it('rejects out-of-range stretch, invalid sizeMm, and unknown preset', () => {
