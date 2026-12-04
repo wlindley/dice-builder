@@ -141,7 +141,8 @@ describe('buildDieMesh', () => {
     expect(print.validation.isManifold).toBe(true);
     expect(print.validation.statusCode).toBe(0);
     expect(print.mesh.volumeMm3).toBeCloseTo(canonical.mesh.volumeMm3, 1);
-    expect(print.mesh.bounds.min.z).toBeCloseTo(-15, 1);
+    expect(print.mesh.bounds.min.z).toBeCloseTo(0, 3);
+    expect(print.mesh.bounds.max.z).toBeCloseTo(20, 1);
   });
 
   it('handles single-engraved-face dice and embedded font refs', async () => {
