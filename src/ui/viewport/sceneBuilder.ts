@@ -31,8 +31,8 @@ export function createViewportSceneRig(aspect: number): ViewportSceneRig {
   const material = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
-    roughness: 0.42,
-    metalness: 0.04,
+    roughness: 0.82,
+    metalness: 0.0,
   });
   const dieMesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
   dieMesh.name = 'die-preview-mesh';
@@ -56,19 +56,19 @@ export function createViewportSceneRig(aspect: number): ViewportSceneRig {
 }
 
 function addStudioLights(scene: THREE.Scene): THREE.DirectionalLight {
-  scene.add(new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.55));
+  scene.add(new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.85));
 
-  const cameraKeyLight = new THREE.DirectionalLight(0xfffaf0, 2.3);
+  const cameraKeyLight = new THREE.DirectionalLight(0xfffaf0, 1.35);
   cameraKeyLight.position.set(28, 36, 32);
   configureKeyLightShadow(cameraKeyLight);
   scene.add(cameraKeyLight);
   scene.add(cameraKeyLight.target);
 
-  const fill = new THREE.DirectionalLight(0x93c5fd, 0.45);
+  const fill = new THREE.DirectionalLight(0x93c5fd, 0.38);
   fill.position.set(-32, 14, 18);
   scene.add(fill);
 
-  const rim = new THREE.DirectionalLight(0xe2e8f0, 0.55);
+  const rim = new THREE.DirectionalLight(0xe2e8f0, 0.40);
   rim.position.set(-14, -22, -34);
   scene.add(rim);
   return cameraKeyLight;
@@ -77,10 +77,10 @@ function addStudioLights(scene: THREE.Scene): THREE.DirectionalLight {
 function configureKeyLightShadow(light: THREE.DirectionalLight): void {
   light.castShadow = true;
   light.shadow.mapSize.set(2048, 2048);
-  light.shadow.bias = -0.0004;
-  light.shadow.normalBias = 0.035;
-  // Tight ±26 mm frustum maximizes texel density across standard dice (~14–25 mm) for crisp cavity shadows.
-  const halfExtent = 26;
+  light.shadow.bias = -0.0002;
+  light.shadow.normalBias = 0.008;
+  // Tight ±18 mm frustum maximizes texel density across standard dice for crisp cavity shadows.
+  const halfExtent = 18;
   light.shadow.camera.left = -halfExtent;
   light.shadow.camera.right = halfExtent;
   light.shadow.camera.top = halfExtent;
@@ -98,11 +98,11 @@ export function updateCameraKeyLight(
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
   const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
   const viewDir = new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion);
-  // Crisp raking offset from target casts engraving rim shadows across recessed walls and floor.
+  // Soft raking offset casts crisp cavity rim shadows without glaring sidewall highlights.
   const offset = new THREE.Vector3()
-    .addScaledVector(right, 0.75)
-    .addScaledVector(up, 0.75)
-    .addScaledVector(viewDir, 0.65)
+    .addScaledVector(right, 0.45)
+    .addScaledVector(up, 0.50)
+    .addScaledVector(viewDir, 0.85)
     .normalize()
     .multiplyScalar(distance);
   rig.cameraKeyLight.position.copy(target).add(offset);

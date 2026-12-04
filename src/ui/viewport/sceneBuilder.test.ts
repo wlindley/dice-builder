@@ -13,20 +13,31 @@ describe('sceneBuilder', () => {
     const rig = createViewportSceneRig(1.5);
     expect(rig.dieMesh.material.vertexColors).toBe(true);
     expect(rig.dieMesh.material.color.getHex()).toBe(0xffffff);
-    expect(rig.dieMesh.material.roughness).toBeCloseTo(0.42, 5);
-    expect(rig.dieMesh.material.metalness).toBeCloseTo(0.04, 5);
+    expect(rig.dieMesh.material.roughness).toBeCloseTo(0.82, 5);
+    expect(rig.dieMesh.material.metalness).toBeCloseTo(0.0, 5);
     expect(rig.dieMesh.castShadow).toBe(true);
     expect(rig.dieMesh.receiveShadow).toBe(true);
     expect(rig.cameraKeyLight.parent).toBe(rig.scene);
     expect(rig.cameraKeyLight.target.parent).toBe(rig.scene);
     expect(rig.cameraKeyLight.castShadow).toBe(true);
-    expect(rig.cameraKeyLight.intensity).toBeCloseTo(2.3, 5);
+    expect(rig.cameraKeyLight.intensity).toBeCloseTo(1.35, 5);
     expect(rig.cameraKeyLight.shadow.mapSize.x).toBe(2048);
     expect(rig.cameraKeyLight.shadow.mapSize.y).toBe(2048);
-    expect(rig.cameraKeyLight.shadow.camera.right).toBe(26);
-    expect(rig.cameraKeyLight.shadow.camera.left).toBe(-26);
-    expect(rig.cameraKeyLight.shadow.bias).toBeCloseTo(-0.0004, 6);
-    expect(rig.cameraKeyLight.shadow.normalBias).toBeCloseTo(0.035, 6);
+    expect(rig.cameraKeyLight.shadow.camera.right).toBe(18);
+    expect(rig.cameraKeyLight.shadow.camera.left).toBe(-18);
+    expect(rig.cameraKeyLight.shadow.camera.top).toBe(18);
+    expect(rig.cameraKeyLight.shadow.camera.bottom).toBe(-18);
+    expect(rig.cameraKeyLight.shadow.bias).toBeCloseTo(-0.0002, 6);
+    expect(rig.cameraKeyLight.shadow.normalBias).toBeCloseTo(0.008, 6);
+
+    const hemi = rig.scene.children.find(
+      (c): c is THREE.HemisphereLight => c instanceof THREE.HemisphereLight,
+    );
+    expect(hemi?.intensity).toBeCloseTo(0.85, 5);
+    const dirIntensities = rig.scene.children
+      .filter((c): c is THREE.DirectionalLight => c instanceof THREE.DirectionalLight)
+      .map((l) => l.intensity);
+    expect(dirIntensities).toEqual([1.35, 0.38, 0.4]);
   });
 
   it('attaches cavity vertex color attribute when PolyhedronSpec is supplied', () => {

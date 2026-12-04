@@ -9,8 +9,8 @@ const FLOOR_NORMAL_DOT_THRESHOLD = 0.72;
 // Warm light resin family with subtle AO depth tint so drafted walls vividly show light gradients.
 const SURFACE_RGB: Readonly<Record<CavitySurfaceKind, readonly [number, number, number]>> = {
   outer: [0.84, 0.81, 0.76],
-  'engraving-wall': [0.79, 0.76, 0.71],
-  'engraving-floor': [0.67, 0.64, 0.59],
+  'engraving-wall': [0.70, 0.67, 0.62],
+  'engraving-floor': [0.64, 0.61, 0.56],
 };
 
 function shouldTrimVertex(

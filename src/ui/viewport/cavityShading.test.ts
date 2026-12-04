@@ -111,15 +111,15 @@ describe('buildCavityVertexColors', () => {
     expect(colors[2]).toBeCloseTo(0.76, 5);
     expect(colors[6]).toBeCloseTo(0.84, 5);
 
-    // Triangle 1: engraving-wall subtle AO tint
-    expect(colors[9]).toBeCloseTo(0.79, 5);
-    expect(colors[10]).toBeCloseTo(0.76, 5);
-    expect(colors[11]).toBeCloseTo(0.71, 5);
+    // Triangle 1: engraving-wall darkened AO tint so direct light never outshines outer face
+    expect(colors[9]).toBeCloseTo(0.70, 5);
+    expect(colors[10]).toBeCloseTo(0.67, 5);
+    expect(colors[11]).toBeCloseTo(0.62, 5);
 
     // Triangle 2: engraving-floor light warm-stone AO shadow
-    expect(colors[18]).toBeCloseTo(0.67, 5);
-    expect(colors[19]).toBeCloseTo(0.64, 5);
-    expect(colors[20]).toBeCloseTo(0.59, 5);
+    expect(colors[18]).toBeCloseTo(0.64, 5);
+    expect(colors[19]).toBeCloseTo(0.61, 5);
+    expect(colors[20]).toBeCloseTo(0.56, 5);
 
     // Verify light same-hue AO luminance ordering: outer > wall > floor > 0.55
     const luma = (idx: number) =>
