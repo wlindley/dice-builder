@@ -4,6 +4,7 @@ import {
   ProjectHistory,
   addDieToProject,
   createDieConfig,
+  createExtendedMasterSetProject,
   createSingleDieProject,
   createStandardSetProject,
   removeDieFromProject,
@@ -11,11 +12,18 @@ import {
 } from '../project';
 import { type ShapeId, defaultShapeRegistry } from '../shapes';
 import { BrowserProjectFilePort, IndexedDbAutoSavePort, ProjectSession } from '../storage';
-import type { NewTemplateKind } from './components/Toolbar';
+import type { NewTemplateKind, WorkspaceViewMode } from './components/Toolbar';
 import { createUniqueDieId, getDieFaceDescriptors } from './faceSummary';
 import { useWorkerPreview, useWorkspaceShortcuts } from './useWorkspaceEffects';
 
 export type InspectorTab = 'set' | 'die' | 'face';
+
+const TEMPLATE_BUILDERS: Readonly<Record<NewTemplateKind, () => DiceProject>> = {
+  set: createStandardSetProject,
+  extended: createExtendedMasterSetProject,
+  d20: () => createSingleDieProject('d20-icosa'),
+  d6: () => createSingleDieProject('d6-cube'),
+};
 
 export function useProjectController() {
   const [history, setHistory] = useState<ProjectHistory>(
@@ -27,6 +35,7 @@ export function useProjectController() {
   const [activeDieId, setActiveDieId] = useState<string>(history.current.dice[0]?.id ?? 'd4-tetra');
   const [selectedFaceIndex, setSelectedFaceIndex] = useState<number | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('set');
+  const [viewMode, setViewMode] = useState<WorkspaceViewMode>('single');
   const [orthographic, setOrthographic] = useState(false);
   const [showGuides, setShowGuides] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
@@ -82,40 +91,36 @@ export function useProjectController() {
     }
   }, []);
 
-  const addDie = useCallback(
-    (shapeId: ShapeId) => {
-      const id = createUniqueDieId(project, shapeId);
-      const die = createDieConfig(shapeId, defaultShapeRegistry, id);
-      commitProject(addDieToProject(project, die));
-      setActiveDieId(id);
-      setSelectedFaceIndex(null);
-    },
-    [commitProject, project],
-  );
+  const openSingleDie = useCallback((dieId: string) => {
+    selectDie(dieId);
+    setViewMode('single');
+  }, [selectDie]);
 
-  const removeDie = useCallback(
-    (dieId: string) => {
-      if (project.dice.length <= 1) return;
-      const next = removeDieFromProject(project, dieId);
-      commitProject(next);
-      if (activeDieId === dieId) {
-        setActiveDieId(next.dice[0]?.id ?? '');
-        setSelectedFaceIndex(null);
-      }
-    },
-    [activeDieId, commitProject, project],
-  );
+  const inspectFace3D = useCallback((faceIndex: number) => {
+    selectFace(faceIndex);
+    setViewMode('single');
+  }, [selectFace]);
+
+  const addDie = useCallback((shapeId: ShapeId) => {
+    const id = createUniqueDieId(project, shapeId);
+    const die = createDieConfig(shapeId, defaultShapeRegistry, id);
+    commitProject(addDieToProject(project, die));
+    setActiveDieId(id);
+    setSelectedFaceIndex(null);
+  }, [commitProject, project]);
+
+  const removeDie = useCallback((dieId: string) => {
+    if (project.dice.length <= 1) return;
+    const next = removeDieFromProject(project, dieId);
+    commitProject(next);
+    if (activeDieId === dieId) {
+      setActiveDieId(next.dice[0]?.id ?? '');
+      setSelectedFaceIndex(null);
+    }
+  }, [activeDieId, commitProject, project]);
 
   const newProject = useCallback(
-    (kind: NewTemplateKind) => {
-      const next =
-        kind === 'set'
-          ? createStandardSetProject()
-          : kind === 'd20'
-            ? createSingleDieProject('d20-icosa')
-            : createSingleDieProject('d6-cube');
-      replaceProject(next);
-    },
+    (kind: NewTemplateKind) => replaceProject(TEMPLATE_BUILDERS[kind]()),
     [replaceProject],
   );
 
@@ -131,17 +136,14 @@ export function useProjectController() {
     }
   }, [replaceProject, session]);
 
-  const saveProject = useCallback(
-    async (saveAs: boolean) => {
-      try {
-        const saved = await session.saveProject(project, saveAs);
-        if (saved) setSaveRevision((n) => n + 1);
-      } catch (err: unknown) {
-        setAppError(err instanceof Error ? err.message : String(err));
-      }
-    },
-    [project, session],
-  );
+  const saveProject = useCallback(async (saveAs: boolean) => {
+    try {
+      const saved = await session.saveProject(project, saveAs);
+      if (saved) setSaveRevision((n) => n + 1);
+    } catch (err: unknown) {
+      setAppError(err instanceof Error ? err.message : String(err));
+    }
+  }, [project, session]);
 
   const undo = useCallback(() => setHistory((h) => h.undo()), []);
   const redo = useCallback(() => setHistory((h) => h.redo()), []);
@@ -158,12 +160,12 @@ export function useProjectController() {
 
   return {
     project, activeDie, activeDieId, activePointCut, selectedFaceIndex, selectedFaceLabel,
-    inspectorTab, setInspectorTab, orthographic, setOrthographic,
+    inspectorTab, setInspectorTab, viewMode, setViewMode, orthographic, setOrthographic,
     showGuides, toggleGuides: () => setShowGuides((v) => !v),
     exportOpen, setExportOpen, ...preview,
     appError, clearAppError: () => setAppError(null),
     isDirty, canUndo: history.canUndo, canRedo: history.canRedo,
-    commitProject, selectDie, selectFace, addDie, removeDie,
-    newProject, openProject, saveProject, undo, redo,
+    commitProject, selectDie, selectFace, openSingleDie, inspectFace3D,
+    addDie, removeDie, newProject, openProject, saveProject, undo, redo,
   };
 }
