@@ -1,17 +1,9 @@
 import { Vec3 } from '../math';
 import { buildPolyhedronSpec, type FaceInput } from './polyhedronBuilder';
 import type {
-  DieShape,
-  NumberingPreset,
-  PolyhedronSpec,
-  ShapeId,
-  ShapeParameterSpec,
+  DieShape, NumberingPreset, PolyhedronSpec, ShapeId, ShapeParameterSpec,
 } from './types';
-import {
-  resolveLayoutPresetId,
-  resolveParamValue,
-  validateSizeMm,
-} from './validation';
+import { resolveLayoutPresetId, resolveParamValue, validateSizeMm } from './validation';
 
 const COS_36 = (1 + Math.sqrt(5)) * 0.25;
 const STEP_72_RAD = (2 * Math.PI) / 5;
@@ -32,6 +24,19 @@ const TRAP_PRESETS: readonly NumberingPreset[] = Object.freeze([
     id: 'standard',
     label: 'Standard',
     description: 'Odd faces on upper half, even faces on lower half, opposite faces paired.',
+  },
+]);
+
+const D100_PRESETS: readonly NumberingPreset[] = Object.freeze([
+  {
+    id: 'standard',
+    label: 'Standard (Horizontal)',
+    description: 'Percentile labels aligned horizontally across the kite waist.',
+  },
+  {
+    id: 'vertical',
+    label: 'Vertical (Long Axis, 90°)',
+    description: 'Percentile labels rotated 90° parallel to the kite long axis.',
   },
 ]);
 
@@ -60,17 +65,36 @@ function createTrapezohedronVertices(sizeMm: number, stretch: number): readonly 
   return [new Vec3(0, 0, -h), new Vec3(0, 0, h), ...upperRing, ...lowerRing];
 }
 
-function kiteIncenter(
-  pole: Vec3,
-  leftSide: Vec3,
-  farTip: Vec3,
-  rightSide: Vec3,
-): Vec3 {
+function kiteIncenter(pole: Vec3, leftSide: Vec3, farTip: Vec3, rightSide: Vec3): Vec3 {
   const halfChord = rightSide.distanceTo(leftSide) * 0.5;
   const sinPoleHalf = halfChord / pole.distanceTo(leftSide);
   const sinFarHalf = halfChord / farTip.distanceTo(leftSide);
   const t = sinFarHalf / (sinPoleHalf + sinFarHalf);
   return pole.add(farTip.sub(pole).scale(t));
+}
+
+function buildHalfKites(
+  vertices: readonly Vec3[],
+  labels: readonly string[],
+  isUpper: boolean,
+  defaultRotationDeg: number,
+): FaceInput[] {
+  const pole = vertices[isUpper ? 1 : 0]!;
+  const hintUp = new Vec3(0, 0, isUpper ? 1 : -1);
+  return labels.map((defaultValue, i) => {
+    const u0 = 2 + i;
+    const l0 = 7 + i;
+    const vIdx = isUpper
+      ? [1, u0, l0, 2 + ((i + 1) % 5)]
+      : [0, l0, u0, 7 + ((i + 4) % 5)];
+    return {
+      vertexIndices: vIdx,
+      defaultValue,
+      defaultRotationDeg,
+      hintUp,
+      frameOrigin: kiteIncenter(pole, vertices[vIdx[1]!]!, vertices[vIdx[2]!]!, vertices[vIdx[3]!]!),
+    };
+  });
 }
 
 function buildTrapezohedronSpec(
@@ -79,43 +103,14 @@ function buildTrapezohedronSpec(
   stretch: number,
   upperLabels: readonly string[],
   lowerLabels: readonly string[],
+  defaultRotationDeg: number,
 ): PolyhedronSpec {
   const vertices = createTrapezohedronVertices(sizeMm, stretch);
-  const lowerPole = vertices[0]!;
-  const upperPole = vertices[1]!;
-  const faces: FaceInput[] = [];
-
-  for (let k = 0; k < 5; k++) {
-    const u0 = 2 + k;
-    const u1 = 2 + ((k + 1) % 5);
-    const l0 = 7 + k;
-    faces.push({
-      vertexIndices: [1, u0, l0, u1],
-      defaultValue: upperLabels[k]!,
-      hintUp: new Vec3(0, 0, 1),
-      frameOrigin: kiteIncenter(upperPole, vertices[u0]!, vertices[l0]!, vertices[u1]!),
-    });
-  }
-
-  for (let m = 0; m < 5; m++) {
-    const l0 = 7 + m;
-    const lPrev = 7 + ((m + 4) % 5);
-    const u0 = 2 + m;
-    faces.push({
-      vertexIndices: [0, l0, u0, lPrev],
-      defaultValue: lowerLabels[m]!,
-      hintUp: new Vec3(0, 0, -1),
-      frameOrigin: kiteIncenter(lowerPole, vertices[l0]!, vertices[u0]!, vertices[lPrev]!),
-    });
-  }
-
-  return buildPolyhedronSpec({
-    shapeId,
-    sizeMm,
-    vertices,
-    faces,
-    printTipVertexIndex: 0,
-  });
+  const faces: FaceInput[] = [
+    ...buildHalfKites(vertices, upperLabels, true, defaultRotationDeg),
+    ...buildHalfKites(vertices, lowerLabels, false, defaultRotationDeg),
+  ];
+  return buildPolyhedronSpec({ shapeId, sizeMm, vertices, faces, printTipVertexIndex: 0 });
 }
 
 abstract class BaseTrapezohedronShape implements DieShape {
@@ -138,14 +133,11 @@ abstract class BaseTrapezohedronShape implements DieShape {
     layoutPresetId?: string,
   ): PolyhedronSpec {
     validateSizeMm(sizeMm);
-    resolveLayoutPresetId(this.layoutPresets, layoutPresetId);
+    const presetId = resolveLayoutPresetId(this.layoutPresets, layoutPresetId);
     const stretch = resolveParamValue(STRETCH_PARAM_SPEC, params);
+    const defaultRotationDeg = presetId === 'vertical' ? 90 : 0;
     return buildTrapezohedronSpec(
-      this.id,
-      sizeMm,
-      stretch,
-      this.upperLabels,
-      this.lowerLabels,
+      this.id, sizeMm, stretch, this.upperLabels, this.lowerLabels, defaultRotationDeg,
     );
   }
 }
@@ -164,6 +156,7 @@ export class D100TrapShape extends BaseTrapezohedronShape {
   public readonly id = 'd100-trap' as const;
   public readonly displayName = 'D100 Percentile';
   public readonly hasSixAndNine = false;
+  public override readonly layoutPresets: readonly NumberingPreset[] = D100_PRESETS;
   protected readonly upperLabels = D100_UPPER_LABELS;
   protected readonly lowerLabels = D100_LOWER_LABELS;
 }

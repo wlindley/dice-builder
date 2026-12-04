@@ -11,7 +11,7 @@ Import all public types, shapes, and the registry from `./shapes`:
   - `'d6-cube'` (`D6CubeShape`): 6-sided cube (`defaultSizeMm: 16` face-to-face), opposite faces sum to `7`.
   - `'d8-octa'` (`D8OctaShape`): 8-sided octahedron (`defaultSizeMm: 16` face-to-face), opposite faces sum to `9`.
   - `'d10-trap'` (`D10TrapShape`): 10-sided pentagonal trapezohedron (`defaultSizeMm: 16` face-to-face), odd `1..9` upper / even `0..8` lower, opposite faces sum to `9`, parametric `stretch` (`0.75..1.35`, default `1.0`).
-  - `'d100-trap'` (`D100TrapShape`): 10-sided percentile die (`'00'..'90'`, opposite sum `90`) sharing exact trapezohedron geometry.
+  - `'d100-trap'` (`D100TrapShape`): 10-sided percentile die (`'00'..'90'`, opposite sum `90`) sharing exact trapezohedron geometry, with `'standard'` (`0°` horizontal) and `'vertical'` (`90°` long-axis) presets.
   - `'d12-dodeca'` (`D12DodecaShape`): 12-sided dodecahedron (`defaultSizeMm: 18` face-to-face), opposite faces sum to `13`.
   - `'d20-icosa'` (`D20IcosaShape`): 20-sided icosahedron (`defaultSizeMm: 20` face-to-face), `'standard'` (opposite sum `21`, `20` adjacent to `2, 8, 14`) and `'spindown'` (sequential edge-adjacent `20..1`).
   - `'d4-crystal'` (`D4CrystalShape`): 4-sided crystal prism (`defaultSizeMm: 14` flat-to-flat), `bodyLengthRatio` (`0.8..2.0`) and `tipHeightRatio` (`0.2..0.9`), 8 unnumbered pyramid tip caps.

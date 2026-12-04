@@ -130,7 +130,7 @@ describe('buildPolyhedronSpec', () => {
             },
           ],
         },
-        { vertexIndices: [7, 6, 2, 3], defaultValue: '2' },
+        { vertexIndices: [7, 6, 2, 3], defaultValue: '2', defaultRotationDeg: 90 },
         { vertexIndices: [5, 1, 2, 6], defaultValue: '3' },
         { vertexIndices: [0, 4, 7, 3], defaultValue: '4' },
         { vertexIndices: [0, 1, 5, 4], defaultValue: '5' },
@@ -138,6 +138,8 @@ describe('buildPolyhedronSpec', () => {
       ],
     });
     expect(spec.faces[0]!.slots[0]!.defaultValue).toBe('A');
+    expect(spec.faces[1]!.slots[0]!.rotationDeg).toBe(90);
+    expect(spec.faces[2]!.slots[0]!.rotationDeg).toBe(0);
     const rotated = spec.printOrientation.rotateVec3(spec.vertices[6]!.outwardNormal);
     expect(rotated.equals(new Vec3(0, 0, -1), 1e-6)).toBe(true);
     expect(spec.printOrientation).toBeInstanceOf(Quaternion);

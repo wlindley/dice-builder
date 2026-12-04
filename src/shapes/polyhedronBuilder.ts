@@ -14,6 +14,7 @@ const DEFAULT_HINT_UP = new Vec3(0, 0, 1);
 export interface FaceInput {
   readonly vertexIndices: readonly number[];
   readonly defaultValue?: string;
+  readonly defaultRotationDeg?: number;
   readonly slots?: readonly FaceSlotSpec[];
   readonly hintUp?: Vec3;
   readonly frameOrigin?: Vec3;
@@ -118,7 +119,7 @@ function buildFaceSpec(
       {
         slotIndex: 0,
         anchor2D: new Vec2(0, 0),
-        rotationDeg: 0,
+        rotationDeg: face.defaultRotationDeg ?? 0,
         maxRadiusMm: inscribedRadiusMm,
         defaultValue: face.defaultValue ?? String(faceIndex + 1),
       },

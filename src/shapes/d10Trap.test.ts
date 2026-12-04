@@ -1,6 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { Vec3, signedArea2D } from '../math';
 import { D10TrapShape, D100TrapShape } from './d10Trap';
+import type { PolyhedronSpec } from './types';
+
+function assertKiteGeometryInvariants(spec: PolyhedronSpec, sizeMm: number): void {
+  expect(spec.faces).toHaveLength(10);
+  expect(spec.halfSpaces).toHaveLength(10);
+  expect(spec.vertices).toHaveLength(12);
+
+  // Two poles are acute tips; 10 equatorial vertices are not.
+  const acuteTips = spec.vertices.filter((v) => v.isAcuteTip);
+  expect(acuteTips).toHaveLength(2);
+  for (const tip of acuteTips) {
+    expect(Math.abs(tip.position.x)).toBeLessThan(1e-9);
+    expect(Math.abs(tip.position.y)).toBeLessThan(1e-9);
+  }
+
+  for (const v of spec.vertices) {
+    for (const plane of spec.halfSpaces) {
+      expect(plane.signedDistanceTo(v.position)).toBeLessThanOrEqual(1e-9);
+    }
+  }
+
+  for (const face of spec.faces) {
+    expect(face.boundary2D).toHaveLength(4);
+    expect(signedArea2D(face.boundary2D)).toBeGreaterThan(0);
+    const plane = spec.halfSpaces[face.faceIndex]!;
+    for (const pt of face.boundary2D) {
+      expect(Math.abs(plane.signedDistanceTo(face.frame.toWorld(pt)))).toBeLessThan(1e-9);
+    }
+    const opp = spec.faces.find((other) =>
+      other.frame.normal.equals(face.frame.normal.negate(), 1e-6),
+    )!;
+    expect(plane.distance + spec.halfSpaces[opp.faceIndex]!.distance).toBeCloseTo(sizeMm, 4);
+  }
+}
 
 describe('D10TrapShape and D100TrapShape', () => {
   const d10 = new D10TrapShape();
@@ -30,44 +64,10 @@ describe('D10TrapShape and D100TrapShape', () => {
   it('maintains strict kite planarity (< 1e-9), exact sizeMm, and pole tips across stretch values', () => {
     for (const stretch of [0.75, 1.0, 1.35]) {
       const spec = d10.build(16, { stretch });
-      expect(spec.faces).toHaveLength(10);
-      expect(spec.halfSpaces).toHaveLength(10);
-      expect(spec.vertices).toHaveLength(12);
-
-      // Two poles are acute tips; 10 equatorial vertices are not.
-      const acuteTips = spec.vertices.filter((v) => v.isAcuteTip);
-      expect(acuteTips).toHaveLength(2);
-      for (const tip of acuteTips) {
-        expect(Math.abs(tip.position.x)).toBeLessThan(1e-9);
-        expect(Math.abs(tip.position.y)).toBeLessThan(1e-9);
-      }
-
-      for (const v of spec.vertices) {
-        for (const plane of spec.halfSpaces) {
-          expect(plane.signedDistanceTo(v.position)).toBeLessThanOrEqual(1e-9);
-        }
-      }
-
-      for (const face of spec.faces) {
-        expect(face.boundary2D).toHaveLength(4);
-        expect(signedArea2D(face.boundary2D)).toBeGreaterThan(0);
-        const plane = spec.halfSpaces[face.faceIndex]!;
-        for (const pt of face.boundary2D) {
-          expect(Math.abs(plane.signedDistanceTo(face.frame.toWorld(pt)))).toBeLessThan(
-            1e-9,
-          );
-        }
-        const opp = spec.faces.find((other) =>
-          other.frame.normal.equals(face.frame.normal.negate(), 1e-6),
-        )!;
-        expect(plane.distance + spec.halfSpaces[opp.faceIndex]!.distance).toBeCloseTo(
-          16,
-          4,
-        );
-      }
+      assertKiteGeometryInvariants(spec, 16);
 
       // Lower pole already points along -Z so printOrientation is identity.
-      const lowerPole = acuteTips.find((v) => v.position.z < 0)!;
+      const lowerPole = spec.vertices.find((v) => v.isAcuteTip && v.position.z < 0)!;
       expect(
         spec.printOrientation.rotateVec3(lowerPole.outwardNormal).equals(new Vec3(0, 0, -1), 1e-6),
       ).toBe(true);
@@ -120,10 +120,23 @@ describe('D10TrapShape and D100TrapShape', () => {
     ]);
   });
 
+  it('exposes standard and vertical presets on D100TrapShape with 0° and 90° slot rotations', () => {
+    expect(d100.layoutPresets.map((p) => p.id)).toEqual(['standard', 'vertical']);
+    expect(d10.layoutPresets.map((p) => p.id)).toEqual(['standard']);
+
+    const standardSpec = d100.build(16, undefined, 'standard');
+    expect(standardSpec.faces.every((f) => f.slots[0]!.rotationDeg === 0)).toBe(true);
+
+    const verticalSpec = d100.build(16, { stretch: 1.15 }, 'vertical');
+    assertKiteGeometryInvariants(verticalSpec, 16);
+    expect(verticalSpec.faces.every((f) => f.slots[0]!.rotationDeg === 90)).toBe(true);
+  });
+
   it('rejects out-of-range stretch, invalid sizeMm, and unknown preset', () => {
     expect(() => d10.build(16, { stretch: 0.5 })).toThrow(/stretch/i);
     expect(() => d10.build(16, { stretch: 1.5 })).toThrow(/stretch/i);
     expect(() => d10.build(0)).toThrow(/sizeMm/i);
+    expect(() => d10.build(16, undefined, 'vertical')).toThrow(/preset/i);
     expect(() => d100.build(16, undefined, 'invalid')).toThrow(/preset/i);
   });
 });
