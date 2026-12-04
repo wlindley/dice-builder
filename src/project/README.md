@@ -19,7 +19,7 @@ Import all public APIs from `./project`:
   - `serializeProject(project)` — deterministic canonical JSON (lexicographically sorted keys, `undefined` omitted, 2-space indent, trailing `\n`).
   - `deserializeProject(jsonText, registry?)` — parses and validates schema version, metadata, embedded assets, numeric bounds, shape IDs, unique die IDs, and face overrides.
 - **Undo / Redo (`history.ts`)**:
-  - `ProjectHistory` — immutable history stack (`push`, `undo`, `redo`, `canUndo`, `canRedo`, `pastCount`, `futureCount`) ignoring canonically identical pushes and capping past depth (`100` by default).
+  - `ProjectHistory` — immutable history stack (`push`, `undo`, `redo`, `canUndo`, `canRedo`, `pastCount`, `futureCount`) ignoring canonically identical pushes, coalescing consecutive pushes with matching `coalesceKey` into a single undo step, and capping past depth (`100` by default).
 
 ## Developer / Maintainer
 

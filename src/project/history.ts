@@ -9,12 +9,14 @@ export class ProjectHistory {
   private readonly past: readonly DiceProject[];
   private readonly future: readonly DiceProject[];
   private readonly maxDepth: number;
+  private readonly lastCoalesceKey: string | null;
 
   public constructor(
     initial: DiceProject,
     maxDepth: number = DEFAULT_MAX_DEPTH,
     past: readonly DiceProject[] = [],
     future: readonly DiceProject[] = [],
+    lastCoalesceKey: string | null = null,
   ) {
     if (!Number.isInteger(maxDepth) || maxDepth < 1) {
       throw new Error(`Invalid maxDepth (${maxDepth}): must be an integer >= 1`);
@@ -23,6 +25,7 @@ export class ProjectHistory {
     this.maxDepth = maxDepth;
     this.past = Object.freeze([...past]);
     this.future = Object.freeze([...future]);
+    this.lastCoalesceKey = lastCoalesceKey;
   }
 
   public get canUndo(): boolean {
@@ -41,17 +44,24 @@ export class ProjectHistory {
     return this.future.length;
   }
 
-  /** Appends a new project state, dropping redo history and capping past depth. */
-  public push(next: DiceProject): ProjectHistory {
+  /**
+   * Appends a new project state, dropping redo history and capping past depth.
+   * When `coalesceKey` matches the previous push's key (and `past` is non-empty),
+   * replaces `current` in place so continuous slider drags collapse to one undo step.
+   */
+  public push(next: DiceProject, coalesceKey?: string): ProjectHistory {
     if (serializeProject(next) === serializeProject(this.current)) {
       return this;
+    }
+    if (coalesceKey !== undefined && coalesceKey === this.lastCoalesceKey && this.past.length > 0) {
+      return new ProjectHistory(next, this.maxDepth, this.past, [], coalesceKey);
     }
     const appended = [...this.past, this.current];
     const capped =
       appended.length > this.maxDepth
         ? appended.slice(appended.length - this.maxDepth)
         : appended;
-    return new ProjectHistory(next, this.maxDepth, capped, []);
+    return new ProjectHistory(next, this.maxDepth, capped, [], coalesceKey ?? null);
   }
 
   /** Steps back one snapshot, or returns `this` if nothing to undo. */
