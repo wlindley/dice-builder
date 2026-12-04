@@ -4,7 +4,6 @@ import {
   type DieConfig,
   type EmbeddedFontAsset,
   type EmbeddedSvgAsset,
-  type FaceContent,
   type FaceOverride,
   type PartialStyleOverrides,
   type ProjectAssets,
@@ -26,6 +25,7 @@ import {
 } from './validatePrimitives';
 import {
   validateEdgeProfile,
+  validateFaceContent,
   validateFontRef,
   validatePartialFinSupports,
   validatePartialIndicator69,
@@ -96,12 +96,14 @@ function validateAssets(value: unknown): ProjectAssets {
   return { fonts, svgs };
 }
 
-function validateFaceContent(value: unknown, path: string): FaceContent {
-  const obj = asRecord(value, path);
-  if (obj['kind'] === 'number') return { kind: 'number' };
-  if (obj['kind'] === 'blank') return { kind: 'blank' };
-  if (obj['kind'] === 'text') return { kind: 'text', value: asString(obj['value'], `${path}.value`) };
-  throw new Error(`${path}.kind must be "number", "text", or "blank"`);
+function assertSvgAssetRefsExist(dice: readonly DieConfig[], svgs: ProjectAssets['svgs']): void {
+  for (let i = 0; i < dice.length; i++) {
+    for (const [key, face] of Object.entries(dice[i]!.faces)) {
+      if (face.content?.kind === 'svg' && !Object.prototype.hasOwnProperty.call(svgs, face.content.assetId)) {
+        throw new Error(`dice[${i}].faces.${key}.content.assetId "${face.content.assetId}" references missing SVG asset`);
+      }
+    }
+  }
 }
 
 function validateDie(raw: unknown, index: number, registry: ShapeRegistry): DieConfig {
@@ -155,10 +157,12 @@ export function validateProjectObject(raw: unknown, registry: ShapeRegistry): Di
     seenIds.add(die.id);
     return die;
   });
+  const assets = validateAssets(root['assets']);
+  assertSvgAssetRefsExist(dice, assets.svgs);
   return {
     schemaVersion: SCHEMA_VERSION,
     metadata: validateMetadata(root['metadata']),
-    assets: validateAssets(root['assets']),
+    assets,
     defaults: validateStyleConfig(root['defaults']),
     dice,
   };

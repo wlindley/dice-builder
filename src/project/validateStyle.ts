@@ -1,6 +1,12 @@
 import type { EdgeProfile, PointCutConfig } from '../shapes';
-import type { Indicator69Config } from '../vector';
-import type { FinSupportConfig, FontRef, PrintabilityThresholds, StyleConfig } from './types';
+import { findBuiltinSymbol, type Indicator69Config } from '../vector';
+import type {
+  FaceContent,
+  FinSupportConfig,
+  FontRef,
+  PrintabilityThresholds,
+  StyleConfig,
+} from './types';
 import {
   type FieldValidator,
   asBoolean,
@@ -11,6 +17,7 @@ import {
   asPositiveNumber,
   asRangeNumber,
   asRecord,
+  asString,
   pickValidatedFields,
 } from './validatePrimitives';
 
@@ -43,6 +50,22 @@ export function validateFontRef(value: unknown, path: string): FontRef {
     return { kind: 'embedded', assetId: asNonEmptyString(obj['assetId'], `${path}.assetId`) };
   }
   throw new Error(`${path}.kind must be "bundled" or "embedded"`);
+}
+
+export function validateFaceContent(value: unknown, path: string): FaceContent {
+  const obj = asRecord(value, path);
+  if (obj['kind'] === 'number') return { kind: 'number' };
+  if (obj['kind'] === 'blank') return { kind: 'blank' };
+  if (obj['kind'] === 'text') return { kind: 'text', value: asString(obj['value'], `${path}.value`) };
+  if (obj['kind'] === 'symbol') {
+    const symbolId = asNonEmptyString(obj['symbolId'], `${path}.symbolId`);
+    findBuiltinSymbol(symbolId);
+    return { kind: 'symbol', symbolId };
+  }
+  if (obj['kind'] === 'svg') {
+    return { kind: 'svg', assetId: asNonEmptyString(obj['assetId'], `${path}.assetId`) };
+  }
+  throw new Error(`${path}.kind must be "number", "text", "symbol", "svg", or "blank"`);
 }
 
 export function validateEdgeProfile(value: unknown, path: string): EdgeProfile {

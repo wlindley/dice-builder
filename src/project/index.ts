@@ -18,11 +18,21 @@ export {
 } from './types';
 export {
   STANDARD_SET_SHAPE_IDS,
+  EXTENDED_SET_SHAPE_IDS,
   createDefaultStyleConfig,
   createDieConfig,
   createStandardSetProject,
+  createExtendedMasterSetProject,
   createSingleDieProject,
 } from './templates';
+export {
+  type AddAssetResult,
+  arrayBufferToBase64,
+  createAssetId,
+  addEmbeddedFontAsset,
+  addEmbeddedSvgAsset,
+  removeEmbeddedSvgAsset,
+} from './assets';
 export {
   type DefaultsPatch,
   type DiePatch,

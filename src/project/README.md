@@ -7,13 +7,18 @@ Layer 1 module defining the serializable `DiceProject` domain model, Set -> Die 
 Import all public APIs from `./project`:
 
 - **Templates (`templates.ts`)**:
-  - `createDefaultStyleConfig()` — resin-printable defaults (`open-sans-bold`, `0.8 mm` engraving depth, `10°` draft angle, dot 6/9 indicator, sharp edges, no point cut).
+  - `createDefaultStyleConfig()` — resin-printable defaults (`open-sans-bold`, `0.8 mm` engraving depth, `0°` draft angle, dot 6/9 indicator, sharp edges, no point cut).
   - `createDieConfig(shapeId, registry?, customId?)` — instantiates a `DieConfig` from a registered `DieShape`.
   - `createStandardSetProject(name?, registry?)` — creates the standard 7-piece polyhedral dice set (`d4-tetra`, `d6-cube`, `d8-octa`, `d10-trap`, `d100-trap`, `d12-dodeca`, `d20-icosa`).
+  - `createExtendedMasterSetProject(name?, registry?)` — creates the 10-piece Extended Master Set (`EXTENDED_SET_SHAPE_IDS`, adding `d4-crystal`, `d4-shard`, `d12-rhombic`).
   - `createSingleDieProject(shapeId, name?, registry?)` — creates a single-die project.
+- **Asset Helpers (`assets.ts`)**:
+  - `arrayBufferToBase64(buffer)` — pure JS binary-to-base64 encoder for Node and browser.
+  - `createAssetId(prefix, name, existingIds)` — deterministic, collision-free asset id generator.
+  - `addEmbeddedFontAsset` / `addEmbeddedSvgAsset` / `removeEmbeddedSvgAsset` — immutable asset library helpers with `sha256` / `sourceXml` deduplication and dangling SVG face-ref cleanup.
 - **Resolution & Updates (`resolve.ts`, `updates.ts`)**:
   - `resolveDieConfig(project, dieId, registry?)` — computes effective size (`sizeMm * globalScaleFactor`) and merges `defaults <- die.styleOverrides`.
-  - `resolveFaceConfig(project, dieId, faceIndex, defaultText, registry?)` — merges `ResolvedDieConfig <- die.faces[faceIndex]`, resolving text and `showIndicator69`.
+  - `resolveFaceConfig(project, dieId, faceIndex, defaultText, registry?)` — merges `ResolvedDieConfig <- die.faces[faceIndex]`, resolving `FaceContent` (`number`, `text`, `symbol`, `svg`, `blank`) and forcing `text: ''` / `showIndicator69: false` for non-textual faces.
   - `updateProjectDefaults`, `updateDie`, `updateFaceOverride`, `clearFaceOverride`, `addDieToProject`, `removeDieFromProject` — pure immutable project update helpers.
 - **Canonical Persistence (`serialize.ts`)**:
   - `serializeProject(project)` — deterministic canonical JSON (lexicographically sorted keys, `undefined` omitted, 2-space indent, trailing `\n`).
