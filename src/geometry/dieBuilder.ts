@@ -1,9 +1,10 @@
 import type { Manifold, ManifoldToplevel, Mat4 } from 'manifold-3d';
-import { type DiceProject, type FontRef, resolveDieConfig } from '../project';
+import { type DiceProject, type FinSupportConfig, type FontRef, resolveDieConfig } from '../project';
 import { type PolyhedronSpec, type ShapeRegistry, defaultShapeRegistry } from '../shapes';
 import type { ParsedFont } from '../vector';
 import { buildPolyhedronBody } from './bodyBuilder';
 import { buildAllCutters } from './cutterTransform';
+import { buildFinSupports } from './finSupports';
 import { extractIndexedMesh, validateManifold } from './meshValidation';
 import type { DieBuildOptions, DieBuildResult, FontResolver } from './types';
 
@@ -18,9 +19,7 @@ function createMemoizedFontLookup(resolveFont: FontResolver): FontResolver {
   return (ref: FontRef) => {
     const key = fontCacheKey(ref);
     const cached = cache.get(key);
-    if (cached) {
-      return cached;
-    }
+    if (cached) return cached;
     const loaded = resolveFont(ref);
     cache.set(key, loaded);
     return loaded;
@@ -28,29 +27,21 @@ function createMemoizedFontLookup(resolveFont: FontResolver): FontResolver {
 }
 
 function subtractCutters(wasm: ManifoldToplevel, body: Manifold, cutters: readonly Manifold[]): Manifold {
-  if (cutters.length === 0) {
-    return body;
-  }
+  if (cutters.length === 0) return body;
   const combined = cutters.length === 1 ? cutters[0]! : wasm.Manifold.union(cutters);
   try {
     return body.subtract(combined);
   } finally {
     body.delete();
-    if (cutters.length > 1) {
-      combined.delete();
-    }
+    if (cutters.length > 1) combined.delete();
     for (const c of cutters) {
-      if (c !== combined) {
-        c.delete();
-      }
+      if (c !== combined) c.delete();
     }
   }
 }
 
 function applyOrientation(manifold: Manifold, spec: PolyhedronSpec, orientation: 'canonical' | 'print'): Manifold {
-  if (orientation !== 'print') {
-    return manifold;
-  }
+  if (orientation !== 'print') return manifold;
   try {
     return manifold.transform(spec.printOrientation.toMat4ColumnMajor() as Mat4);
   } finally {
@@ -58,7 +49,39 @@ function applyOrientation(manifold: Manifold, spec: PolyhedronSpec, orientation:
   }
 }
 
-/** Builds a complete engraved, oriented, and validated die mesh from a DiceProject. */
+function attachFinSupports(
+  wasm: ManifoldToplevel,
+  orientedBody: Manifold,
+  spec: PolyhedronSpec,
+  finConfig: FinSupportConfig,
+): Manifold {
+  let fins: Manifold | null;
+  try {
+    fins = buildFinSupports(wasm, spec, finConfig);
+  } catch (err) {
+    orientedBody.delete();
+    throw err;
+  }
+  if (!fins) return orientedBody;
+  try {
+    return wasm.Manifold.union([orientedBody, fins]);
+  } finally {
+    orientedBody.delete();
+    fins.delete();
+  }
+}
+
+function snapToBuildPlate(manifold: Manifold): Manifold {
+  const minZ = manifold.boundingBox().min[2];
+  if (Math.abs(minZ) <= 1e-9) return manifold;
+  try {
+    return manifold.translate([0, 0, -minZ]);
+  } finally {
+    manifold.delete();
+  }
+}
+
+/** Builds a complete engraved/blank, oriented, supported, and validated die mesh from a DiceProject. */
 export function buildDieMesh(
   wasm: ManifoldToplevel,
   project: DiceProject,
@@ -68,25 +91,39 @@ export function buildDieMesh(
   registry: ShapeRegistry = defaultShapeRegistry,
 ): DieBuildResult {
   const resolvedDie = resolveDieConfig(project, dieId, registry);
-  const shape = registry.byId(resolvedDie.shapeId);
-  const spec = shape.build(resolvedDie.effectiveSizeMm, resolvedDie.shapeParams, resolvedDie.layoutPresetId);
-  const memoizedFont = createMemoizedFontLookup(resolveFont);
+  const spec = registry.byId(resolvedDie.shapeId).build(
+    resolvedDie.effectiveSizeMm,
+    resolvedDie.shapeParams,
+    resolvedDie.layoutPresetId,
+  );
+  const isBlank = options.mode === 'blank';
+  const body = buildPolyhedronBody(
+    wasm, spec, resolvedDie.pointCut, resolvedDie.edgeProfile,
+    isBlank ? resolvedDie.blankWallThicknessMm : 0,
+  );
 
-  const body = buildPolyhedronBody(wasm, spec, resolvedDie.pointCut);
-  let cutters: Manifold[];
-  try {
-    cutters = buildAllCutters(wasm, project, dieId, spec, memoizedFont, options, registry);
-  } catch (err) {
-    body.delete();
-    throw err;
+  let engraved: Manifold;
+  if (isBlank) {
+    engraved = body;
+  } else {
+    let cutters: Manifold[];
+    try {
+      cutters = buildAllCutters(wasm, project, dieId, spec, createMemoizedFontLookup(resolveFont), options, registry);
+    } catch (err) {
+      body.delete();
+      throw err;
+    }
+    engraved = subtractCutters(wasm, body, cutters);
   }
 
-  const engraved = subtractCutters(wasm, body, cutters);
-  const finalManifold = applyOrientation(engraved, spec, options.orientation ?? 'canonical');
+  const includeFins = options.includeFinSupports === true;
+  const orientation = includeFins ? 'print' : (options.orientation ?? 'canonical');
+  const oriented = applyOrientation(engraved, spec, orientation);
+  const supported = includeFins ? attachFinSupports(wasm, oriented, spec, resolvedDie.finSupports) : oriented;
+  const finalManifold = orientation === 'print' ? snapToBuildPlate(supported) : supported;
   try {
     const mesh = extractIndexedMesh(finalManifold);
-    const validation = validateManifold(finalManifold, mesh);
-    return { dieId, mesh, spec, validation };
+    return { dieId, mesh, spec, validation: validateManifold(finalManifold, mesh) };
   } finally {
     finalManifold.delete();
   }
