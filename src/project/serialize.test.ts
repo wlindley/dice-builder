@@ -26,6 +26,8 @@ function buildRichProject(): DiceProject {
     depthMm: 1.0,
     showIndicator69: false,
   });
+  project = updateFaceOverride(project, 'd20-icosa', 0, { content: { kind: 'symbol', symbolId: 'star' } });
+  project = updateFaceOverride(project, 'd6-cube', 0, { content: { kind: 'svg', assetId: 'logo' } });
   return {
     ...project,
     assets: {
@@ -156,17 +158,16 @@ describe('serializeProject & deserializeProject', () => {
     expect(() => deserializeProject(dupIds)).toThrow(/Duplicate die id/);
   });
 
-  it('rejects invalid face override keys and numeric values', () => {
-    const badFaceKey = mutateJson((raw) => {
-      const dice = raw['dice'] as Record<string, unknown>[];
-      dice[0]!['faces'] = { abc: { depthMm: 0.8 } };
-    });
-    expect(() => deserializeProject(badFaceKey)).toThrow(/face key/i);
+  it('rejects invalid face override keys, numeric values, and unknown symbol or missing svg content', () => {
+    const mutateFace = (fn: (faces: Record<string, unknown>) => void) =>
+      mutateJson((raw) => fn((raw['dice'] as Record<string, unknown>[])[0]!['faces'] as Record<string, unknown>));
 
-    const badFaceDepth = mutateJson((raw) => {
-      const dice = raw['dice'] as Record<string, unknown>[];
-      dice[0]!['faces'] = { '0': { depthMm: -1 } };
-    });
-    expect(() => deserializeProject(badFaceDepth)).toThrow(/depthMm/);
+    expect(() => deserializeProject(mutateFace((f) => { f['abc'] = { depthMm: 0.8 }; }))).toThrow(/face key/i);
+    expect(() => deserializeProject(mutateFace((f) => { f['0'] = { depthMm: -1 }; }))).toThrow(/depthMm/);
+    expect(() => deserializeProject(mutateFace((f) => { f['0'] = { content: { kind: 'unknown' } }; }))).toThrow(/kind/i);
+    expect(() => deserializeProject(mutateFace((f) => { f['0'] = { content: { kind: 'symbol', symbolId: '' } }; }))).toThrow(/symbolId/i);
+    expect(() => deserializeProject(mutateFace((f) => { f['0'] = { content: { kind: 'symbol', symbolId: 'nope' } }; }))).toThrow(/nope/);
+    expect(() => deserializeProject(mutateFace((f) => { f['0'] = { content: { kind: 'svg', assetId: '' } }; }))).toThrow(/assetId/i);
+    expect(() => deserializeProject(mutateFace((f) => { f['0'] = { content: { kind: 'svg', assetId: 'missing-svg' } }; }))).toThrow(/missing-svg/);
   });
 });

@@ -93,6 +93,29 @@ describe('resolveFaceConfig', () => {
     expect(face0.showIndicator69).toBe(false);
   });
 
+  it('resolves symbol, svg, and blank faces with empty text and showIndicator69 forced false', () => {
+    let project = createSingleDieProject('d20-icosa');
+    project = updateFaceOverride(project, 'd20-icosa', 5, {
+      content: { kind: 'symbol', symbolId: 'star' },
+      showIndicator69: true,
+    });
+    project = updateFaceOverride(project, 'd20-icosa', 8, {
+      content: { kind: 'svg', assetId: 'crest' },
+      showIndicator69: true,
+    });
+    project = updateFaceOverride(project, 'd20-icosa', 15, {
+      content: { kind: 'blank' },
+      showIndicator69: true,
+    });
+
+    const symFace = resolveFaceConfig(project, 'd20-icosa', 5, '6');
+    expect(symFace).toMatchObject({ content: { kind: 'symbol', symbolId: 'star' }, text: '', showIndicator69: false });
+    const svgFace = resolveFaceConfig(project, 'd20-icosa', 8, '9');
+    expect(svgFace).toMatchObject({ content: { kind: 'svg', assetId: 'crest' }, text: '', showIndicator69: false });
+    const blankFace = resolveFaceConfig(project, 'd20-icosa', 15, '16');
+    expect(blankFace).toMatchObject({ text: '', showIndicator69: false });
+  });
+
   it('auto-computes showIndicator69 and allows explicit per-face override', () => {
     let project = createStandardSetProject();
 

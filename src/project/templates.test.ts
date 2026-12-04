@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { defaultShapeRegistry } from '../shapes';
 import {
+  EXTENDED_SET_SHAPE_IDS,
   SCHEMA_VERSION,
   createDefaultStyleConfig,
   createDieConfig,
+  createExtendedMasterSetProject,
   createSingleDieProject,
   createStandardSetProject,
 } from './index';
@@ -97,5 +99,26 @@ describe('templates', () => {
     expect(project.metadata.name).toBe('Custom D6');
     expect(project.dice).toHaveLength(1);
     expect(project.dice[0]?.shapeId).toBe('d6-cube');
+  });
+
+  it('creates an extended 10-die master set project with standard and variant shapes', () => {
+    expect(EXTENDED_SET_SHAPE_IDS).toEqual([
+      'd4-tetra',
+      'd4-crystal',
+      'd4-shard',
+      'd6-cube',
+      'd8-octa',
+      'd10-trap',
+      'd100-trap',
+      'd12-dodeca',
+      'd12-rhombic',
+      'd20-icosa',
+    ]);
+
+    const project = createExtendedMasterSetProject('Master 10-Piece');
+    expect(project.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(project.metadata.name).toBe('Master 10-Piece');
+    expect(project.dice.map((d) => d.shapeId)).toEqual(EXTENDED_SET_SHAPE_IDS);
+    expect(createExtendedMasterSetProject().metadata.name).toBe('Extended Master Set');
   });
 });
