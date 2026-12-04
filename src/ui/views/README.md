@@ -5,7 +5,7 @@
 Provides the Milestone 2 multi-die and multi-face workspace views:
 
 - **`SetPlatterViewport`**: Interactive Three.js 3D platter rendering every die in `project.dice` side-by-side in centered XZ rows resting on `y = 0`, highlighting `activeDieId` with a cyan ground selection ring, supporting single-click die selection and double-click transition into single-die editing.
-- **`FaceContactSheet`**: Responsive `.contact-sheet-grid` of interactive 2D SVG cards ordered numerically by face (`getDieFaceDescriptors`), showing face boundaries, inscribed circles, center crosshairs, real glyph/symbol/SVG slot artwork, and `*` override indicators. Single click selects a face; double-click inspects that face in 3D.
+- **`FaceContactSheet`**: Responsive `.contact-sheet-grid` of interactive 2D SVG cards ordered numerically by face (`getDieFaceDescriptors`), showing face boundaries, optional dashed safe-margin overlays (`#16a34a` / `#dc2626`), inscribed circles, center crosshairs, real glyph/symbol/SVG slot artwork, error/warning count pills, and `*` override indicators. Single click selects a face; double-click inspects that face in 3D.
 - **`computePlatterPositions`**: Pure layout function positioning bounding boxes in centered XZ rows (`gapMm = 8`, `maxPerRow = 5`) with `yOffset = -bounds.min.y`.
 - **`loadPreviewFontsForDie`**: Browser font preload/cache wrapper reusing `FontCache` and `createFetchFontLoader` from `../../worker`.
 

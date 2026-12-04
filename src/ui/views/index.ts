@@ -11,5 +11,6 @@ export {
   buildFaceSheetCards,
   formatSlotSvgTransform,
   type FaceCardSvgData,
+  type FaceSheetCard,
   type FaceSlotSvgLayer,
 } from './faceSheetSvg';

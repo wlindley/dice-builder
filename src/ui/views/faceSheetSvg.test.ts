@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { DieAnalysisReport } from '../../analysis';
 import type { FontResolver } from '../../geometry';
+import { Vec2 } from '../../math';
 import {
   addEmbeddedSvgAsset,
   createSingleDieProject,
@@ -102,5 +104,86 @@ describe('buildFaceSheetCards', () => {
     // Missing SVG asset degrades gracefully without throwing.
     expect(byFace.get(4)!.slotLayers).toHaveLength(0);
     expect(byFace.get(5)!.hasOverride).toBe(false);
+  });
+
+  it('populates safeMarginPathD, errorCount, warningCount, and hasMarginIssue from analysisReport', () => {
+    const project = createSingleDieProject('d6-cube');
+    const dieId = project.dice[0]!.id;
+    const report: DieAnalysisReport = {
+      dieId,
+      errorCount: 1,
+      warningCount: 1,
+      issues: [],
+      faces: [
+        {
+          faceIndex: 0,
+          safeMarginPolygon2D: [
+            new Vec2(-5, -5),
+            new Vec2(5, -5),
+            new Vec2(5, 5),
+            new Vec2(-5, 5),
+          ],
+          minEdgeDistanceMm: 0.4,
+          issues: [
+            {
+              severity: 'error',
+              code: 'SAFE_MARGIN',
+              dieId,
+              faceIndex: 0,
+              message: 'Too close to edge',
+              measuredMm: 0.4,
+              thresholdMm: 1.0,
+            },
+            {
+              severity: 'warning',
+              code: 'THIN_STROKE',
+              dieId,
+              faceIndex: 0,
+              message: 'Thin stroke',
+              measuredMm: 0.35,
+              thresholdMm: 0.4,
+            },
+          ],
+        },
+        {
+          faceIndex: 1,
+          safeMarginPolygon2D: [
+            new Vec2(-4, -4),
+            new Vec2(4, -4),
+            new Vec2(4, 4),
+            new Vec2(-4, 4),
+          ],
+          minEdgeDistanceMm: 1.5,
+          issues: [],
+        },
+      ],
+    };
+
+    const cards = buildFaceSheetCards(project, dieId, null, undefined, report);
+    const byFace = new Map(cards.map((c) => [c.faceIndex, c]));
+
+    expect(byFace.get(0)!.safeMarginPathD).toBe('M -5 5 L 5 5 L 5 -5 L -5 -5 Z');
+    expect(byFace.get(0)!.errorCount).toBe(1);
+    expect(byFace.get(0)!.warningCount).toBe(1);
+    expect(byFace.get(0)!.hasMarginIssue).toBe(true);
+
+    expect(byFace.get(1)!.safeMarginPathD).toBe('M -4 4 L 4 4 L 4 -4 L -4 -4 Z');
+    expect(byFace.get(1)!.errorCount).toBe(0);
+    expect(byFace.get(1)!.warningCount).toBe(0);
+    expect(byFace.get(1)!.hasMarginIssue).toBe(false);
+
+    expect(byFace.get(2)!.safeMarginPathD).toBe('');
+    expect(byFace.get(2)!.errorCount).toBe(0);
+    expect(byFace.get(2)!.warningCount).toBe(0);
+    expect(byFace.get(2)!.hasMarginIssue).toBe(false);
+
+    // Mismatched dieId report is ignored cleanly.
+    const staleCards = buildFaceSheetCards(project, dieId, null, undefined, {
+      ...report,
+      dieId: 'other-die',
+    });
+    expect(staleCards[0]!.safeMarginPathD).toBe('');
+    expect(staleCards[0]!.errorCount).toBe(0);
+    expect(staleCards[0]!.hasMarginIssue).toBe(false);
   });
 });
