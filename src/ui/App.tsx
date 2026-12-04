@@ -6,6 +6,7 @@ import {
   updateFaceOverride,
   updateProjectDefaults,
 } from '../project';
+import { computeMaxEngravingDepthMm } from './blankClearance';
 import { DiceNavigator } from './components/DiceNavigator';
 import { DieInspector } from './components/DieInspector';
 import { ExportDialog } from './components/ExportDialog';
@@ -128,7 +129,9 @@ export function App() {
           <div className="inspector-body" role="tabpanel">
             {c.inspectorTab === 'set' && (
               <SetInspector
-                defaults={project.defaults} embeddedFonts={project.assets.fonts}
+                defaults={project.defaults}
+                embeddedFonts={project.assets.fonts}
+                maxEngravingDepthMm={computeMaxEngravingDepthMm(project)}
                 onUpdateDefaults={(patch, key) => c.commitProject(updateProjectDefaults(project, patch), key)}
                 onUploadFont={(asset) => {
                   const { project: next, assetId } = addEmbeddedFontAsset(project, asset);

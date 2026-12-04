@@ -10,6 +10,7 @@ import {
   downloadExportFile,
   exportProjectMesh,
 } from '../exportRunner';
+import { resolveActiveDieFinSupportDefault } from '../blankClearance';
 import { CheckboxField, SelectField, SliderField } from './FieldControls';
 
 export interface ExportDialogProps {
@@ -70,13 +71,16 @@ export function ExportDialog(props: ExportDialogProps) {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open && !dialog.open) {
+      const finsEnabled = resolveActiveDieFinSupportDefault(project, activeDieId);
+      setIncludeFinSupports(finsEnabled);
+      if (finsEnabled) setOrientation('print');
       setErrorText(null);
       setStatusText(null);
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
     }
-  }, [open]);
+  }, [open, project, activeDieId]);
 
   const handleScopeChange = (next: ExportScope) => {
     setScope(next);

@@ -1,6 +1,7 @@
 import type { DefaultsPatch, EmbeddedFontAsset, StyleConfig } from '../../project';
 import type { PointCutConfig } from '../../shapes';
 import type { IndicatorPlacement, IndicatorStyle } from '../../vector';
+import { computeSnugBlankWallMm, evaluateBlankClearance } from '../blankClearance';
 import { EdgeProfileControls, FinSupportControls } from './EdgeAndMasterControls';
 import { CheckboxField, FontSelectField, SelectField, SliderField } from './FieldControls';
 import { FontUploadControl } from './FontUploadControl';
@@ -8,6 +9,7 @@ import { FontUploadControl } from './FontUploadControl';
 export interface SetInspectorProps {
   readonly defaults: StyleConfig;
   readonly embeddedFonts: Readonly<Record<string, EmbeddedFontAsset>>;
+  readonly maxEngravingDepthMm?: number;
   readonly onUpdateDefaults: (patch: DefaultsPatch, coalesceKey?: string) => void;
   readonly onUploadFont: (asset: EmbeddedFontAsset) => void;
 }
@@ -36,10 +38,14 @@ const POINT_CUT_SCOPE_OPTIONS = [
 export function SetInspector({
   defaults,
   embeddedFonts,
+  maxEngravingDepthMm,
   onUpdateDefaults,
   onUploadFont,
 }: SetInspectorProps) {
   const { indicator69, pointCut } = defaults;
+  const effectiveDepth = maxEngravingDepthMm ?? defaults.engravingDepthMm;
+  const clearance = evaluateBlankClearance(defaults.blankWallThicknessMm, effectiveDepth);
+  const snugWallMm = computeSnugBlankWallMm(effectiveDepth);
 
   const updatePointCut = (
     kind: 'none' | 'flat',
@@ -94,7 +100,13 @@ export function SetInspector({
 
       <hr className="divider" />
       <h2 className="section-head">Resin Master &amp; Blanks</h2>
-      <SliderField id="set-blank-wall" label="Blank Wall Thickness" unit="mm" value={defaults.blankWallThicknessMm} min={0.5} max={4.0} step={0.1} onChange={(blankWallThicknessMm) => onUpdateDefaults({ blankWallThicknessMm }, 'set:blankWall')} />
+      <SliderField id="set-blank-wall" label="Blank Wall Thickness" unit="mm" value={defaults.blankWallThicknessMm} min={0.2} max={4.0} step={0.05} onChange={(blankWallThicknessMm) => onUpdateDefaults({ blankWallThicknessMm }, 'set:blankWall')} />
+      <div className="blank-clearance-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '11px' }}>
+        <span style={{ color: clearance.color }}>{clearance.label}</span>
+        <button type="button" className="btn btn-xs" onClick={() => onUpdateDefaults({ blankWallThicknessMm: snugWallMm })}>
+          Fit Snug (+0.2 mm)
+        </button>
+      </div>
       <FinSupportControls idPrefix="set" finSupports={defaults.finSupports} coalescePrefix="set" onUpdate={(finSupports, key) => onUpdateDefaults({ finSupports }, key)} />
 
       <hr className="divider" />

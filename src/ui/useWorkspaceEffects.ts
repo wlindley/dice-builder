@@ -70,7 +70,7 @@ export function useWorkerPreview(
           quality: 'preview',
           mode: job.previewMode,
           orientation: job.showPrintPose ? 'print' : 'canonical',
-          includeFinSupports: job.showPrintPose && resolvedDie.finSupports.enabled,
+          includeFinSupports: resolvedDie.finSupports.enabled,
         });
       },
       onStart: () => {
