@@ -35,7 +35,12 @@ describe('templates', () => {
     expect(style.pointCut).toEqual({ kind: 'none' });
     expect(style.globalScaleFactor).toBe(1.0);
     expect(style.blankWallThicknessMm).toBe(1.0);
-    expect(style.finSupports.enabled).toBe(false);
+    expect(style.finSupports).toEqual({
+      enabled: false,
+      finDepthMm: 2.0,
+      finThicknessMm: 0.45,
+      tipClearanceMm: 0.5,
+    });
     expect(style.printability.minFeatureWidthMm).toBeGreaterThan(0);
     expect(style.printability.minSafeMarginMm).toBeGreaterThan(0);
     expect(style.printability.minWallThicknessMm).toBeGreaterThan(0);

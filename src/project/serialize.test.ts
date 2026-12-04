@@ -50,22 +50,13 @@ describe('serializeProject & deserializeProject', () => {
     const a = createStandardSetProject('Determinism');
     const b: DiceProject = {
       dice: [...a.dice],
-      defaults: {
-        ...a.defaults,
-        printability: {
-          minWallThicknessMm: a.defaults.printability.minWallThicknessMm,
-          minSafeMarginMm: a.defaults.printability.minSafeMarginMm,
-          minFeatureWidthMm: a.defaults.printability.minFeatureWidthMm,
-        },
-      },
+      defaults: { ...a.defaults, printability: { minWallThicknessMm: a.defaults.printability.minWallThicknessMm, minSafeMarginMm: a.defaults.printability.minSafeMarginMm, minFeatureWidthMm: a.defaults.printability.minFeatureWidthMm } },
       assets: { svgs: {}, fonts: {} },
       metadata: { description: a.metadata.description, name: a.metadata.name },
       schemaVersion: a.schemaVersion,
     };
-
     const jsonA = serializeProject(a);
-    const jsonB = serializeProject(b);
-    expect(jsonA).toBe(jsonB);
+    expect(jsonA).toBe(serializeProject(b));
     expect(jsonA.endsWith('\n')).toBe(true);
     expect(jsonA).toContain('\n  "assets":');
   });
@@ -84,34 +75,28 @@ describe('serializeProject & deserializeProject', () => {
     const rich = buildRichProject();
     const roundTripped = deserializeProject(serializeProject(rich));
     expect(roundTripped).toEqual(rich);
-  });
 
-  it('rejects malformed JSON syntax', () => {
-    expect(() => deserializeProject('{bad json')).toThrow(/Invalid JSON/);
-  });
-
-  it('rejects non-object root JSON values', () => {
-    expect(() => deserializeProject('[]')).toThrow(/root/i);
-  });
-
-  it('rejects unsupported schemaVersion', () => {
-    const text = mutateJson((raw) => {
-      raw['schemaVersion'] = 2;
+    const byAngle = updateProjectDefaults(rich, {
+      pointCut: { kind: 'flat', cutDepthMm: 0.5, scope: 'by-angle', maxApexAngleDeg: 85 },
     });
-    expect(() => deserializeProject(text)).toThrow(/schemaVersion/);
+    expect(deserializeProject(serializeProject(byAngle))).toEqual(byAngle);
+
+    const byGroup = updateProjectDefaults(rich, {
+      pointCut: { kind: 'flat', cutDepthMm: 0.5, scope: 'by-group', groups: ['bottom-tip', 'pole'] },
+    });
+    expect(deserializeProject(serializeProject(byGroup))).toEqual(byGroup);
+  });
+
+  it('rejects malformed JSON, non-object root, and unsupported schemaVersion', () => {
+    expect(() => deserializeProject('{bad json')).toThrow(/Invalid JSON/);
+    expect(() => deserializeProject('[]')).toThrow(/root/i);
+    expect(() => deserializeProject(mutateJson((raw) => { raw['schemaVersion'] = 2; }))).toThrow(/schemaVersion/);
   });
 
   it('rejects invalid metadata name and invalid embedded font format', () => {
-    const badMeta = mutateJson((raw) => {
-      raw['metadata'] = { name: '  ', description: '' };
-    });
-    expect(() => deserializeProject(badMeta)).toThrow(/metadata\.name/);
-
+    expect(() => deserializeProject(mutateJson((raw) => { raw['metadata'] = { name: '  ', description: '' }; }))).toThrow(/metadata\.name/);
     const badFont = mutateJson((raw) => {
-      raw['assets'] = {
-        fonts: { f1: { familyName: 'X', format: 'woff2', base64: 'AA', sha256: '12' } },
-        svgs: {},
-      };
+      raw['assets'] = { fonts: { f1: { familyName: 'X', format: 'woff2', base64: 'AA', sha256: '12' } }, svgs: {} };
     });
     expect(() => deserializeProject(badFont)).toThrow(/format/);
   });
@@ -134,10 +119,13 @@ describe('serializeProject & deserializeProject', () => {
     });
     expect(() => deserializeProject(badEdge)).toThrow(/segments/);
 
-    const badPointCut = mutateJson((raw) => {
-      (raw['defaults'] as Record<string, unknown>)['pointCut'] = { kind: 'flat', cutDepthMm: 0, scope: 'all' };
+    const badCut = (pc: unknown) => mutateJson((raw) => {
+      (raw['defaults'] as Record<string, unknown>)['pointCut'] = pc;
     });
-    expect(() => deserializeProject(badPointCut)).toThrow(/cutDepthMm/);
+    expect(() => deserializeProject(badCut({ kind: 'flat', cutDepthMm: 0, scope: 'all' }))).toThrow(/cutDepthMm/);
+    expect(() => deserializeProject(badCut({ kind: 'flat', cutDepthMm: 1, scope: 'bad' }))).toThrow(/scope/);
+    expect(() => deserializeProject(badCut({ kind: 'flat', cutDepthMm: 1, scope: 'by-group', groups: 'tip' }))).toThrow(/groups/);
+    expect(() => deserializeProject(badCut({ kind: 'flat', cutDepthMm: 1, scope: 'by-group', groups: [''] }))).toThrow(/groups\[0\]/);
   });
 
   it('rejects empty dice array, unknown shapeId, and duplicate die ids', () => {

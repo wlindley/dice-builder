@@ -13,6 +13,7 @@ import {
   asEnum,
   asFiniteNumber,
   asNonEmptyString,
+  asNonEmptyStringArray,
   asNonNegativeNumber,
   asPositiveNumber,
   asRangeNumber,
@@ -23,7 +24,7 @@ import {
 
 const INDICATOR_STYLES = ['none', 'dot', 'underline'] as const;
 const INDICATOR_PLACEMENTS = ['below', 'bottom-right'] as const;
-const POINT_CUT_SCOPES = ['all', 'acute-tips-only'] as const;
+const POINT_CUT_SCOPES = ['all', 'acute-tips-only', 'by-angle', 'by-group'] as const;
 
 const PARTIAL_INDICATOR_SPECS: ReadonlyArray<readonly [string, FieldValidator]> = [
   ['style', (v, p) => asEnum(v, INDICATOR_STYLES, p)],
@@ -70,17 +71,11 @@ export function validateFaceContent(value: unknown, path: string): FaceContent {
 
 export function validateEdgeProfile(value: unknown, path: string): EdgeProfile {
   const obj = asRecord(value, path);
-  if (obj['kind'] === 'sharp') {
-    return { kind: 'sharp' };
-  }
-  if (obj['kind'] === 'chamfer') {
-    return { kind: 'chamfer', widthMm: asPositiveNumber(obj['widthMm'], `${path}.widthMm`) };
-  }
+  if (obj['kind'] === 'sharp') return { kind: 'sharp' };
+  if (obj['kind'] === 'chamfer') return { kind: 'chamfer', widthMm: asPositiveNumber(obj['widthMm'], `${path}.widthMm`) };
   if (obj['kind'] === 'round') {
     const segments = asFiniteNumber(obj['segments'], `${path}.segments`);
-    if (!Number.isInteger(segments) || segments < 1) {
-      throw new Error(`${path}.segments must be an integer >= 1`);
-    }
+    if (!Number.isInteger(segments) || segments < 1) throw new Error(`${path}.segments must be an integer >= 1`);
     return { kind: 'round', radiusMm: asPositiveNumber(obj['radiusMm'], `${path}.radiusMm`), segments };
   }
   throw new Error(`${path}.kind must be "sharp", "chamfer", or "round"`);
@@ -88,18 +83,19 @@ export function validateEdgeProfile(value: unknown, path: string): EdgeProfile {
 
 export function validatePointCut(value: unknown, path: string): PointCutConfig {
   const obj = asRecord(value, path);
-  if (obj['kind'] === 'none') {
-    return { kind: 'none' };
-  }
+  if (obj['kind'] === 'none') return { kind: 'none' };
   if (obj['kind'] === 'flat') {
     const scope = asEnum(obj['scope'], POINT_CUT_SCOPES, `${path}.scope`);
     const cutDepthMm = asPositiveNumber(obj['cutDepthMm'], `${path}.cutDepthMm`);
     const maxAngle = obj['maxApexAngleDeg'];
-    if (maxAngle === undefined) {
-      return { kind: 'flat', cutDepthMm, scope };
-    }
-    const maxApexAngleDeg = asRangeNumber(maxAngle, 1e-6, 179.999999, `${path}.maxApexAngleDeg`);
-    return { kind: 'flat', cutDepthMm, scope, maxApexAngleDeg };
+    const rawGroups = obj['groups'];
+    return {
+      kind: 'flat',
+      cutDepthMm,
+      scope,
+      ...(maxAngle !== undefined ? { maxApexAngleDeg: asRangeNumber(maxAngle, 1e-6, 179.999999, `${path}.maxApexAngleDeg`) } : {}),
+      ...(rawGroups !== undefined ? { groups: asNonEmptyStringArray(rawGroups, `${path}.groups`) } : {}),
+    };
   }
   throw new Error(`${path}.kind must be "none" or "flat"`);
 }

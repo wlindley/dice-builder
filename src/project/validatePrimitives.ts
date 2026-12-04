@@ -22,6 +22,13 @@ export function asNonEmptyString(value: unknown, path: string): string {
   return str;
 }
 
+export function asNonEmptyStringArray(value: unknown, path: string): readonly string[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`${path} must be an array`);
+  }
+  return value.map((item, idx) => asNonEmptyString(item, `${path}[${idx}]`));
+}
+
 export function asBoolean(value: unknown, path: string): boolean {
   if (typeof value !== 'boolean') {
     throw new Error(`${path} must be a boolean`);

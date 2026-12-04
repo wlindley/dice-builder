@@ -7,7 +7,7 @@ Layer 1 module defining the serializable `DiceProject` domain model, Set -> Die 
 Import all public APIs from `./project`:
 
 - **Templates (`templates.ts`)**:
-  - `createDefaultStyleConfig()` — resin-printable defaults (`open-sans-bold`, `0.8 mm` engraving depth, `0°` draft angle, dot 6/9 indicator, sharp edges, no point cut).
+  - `createDefaultStyleConfig()` — resin-printable defaults (`open-sans-bold`, `0.8 mm` engraving depth, `0°` draft angle, dot 6/9 indicator, sharp edges, no point cut, `finSupports` at `2.0 mm` depth / `0.45 mm` thickness / `0.5 mm` tip clearance).
   - `createDieConfig(shapeId, registry?, customId?)` — instantiates a `DieConfig` from a registered `DieShape`.
   - `createStandardSetProject(name?, registry?)` — creates the standard 7-piece polyhedral dice set (`d4-tetra`, `d6-cube`, `d8-octa`, `d10-trap`, `d100-trap`, `d12-dodeca`, `d20-icosa`).
   - `createExtendedMasterSetProject(name?, registry?)` — creates the 10-piece Extended Master Set (`EXTENDED_SET_SHAPE_IDS`, adding `d4-crystal`, `d4-shard`, `d12-rhombic`).
@@ -22,7 +22,7 @@ Import all public APIs from `./project`:
   - `updateProjectDefaults`, `updateDie`, `updateFaceOverride`, `clearFaceOverride`, `addDieToProject`, `removeDieFromProject` — pure immutable project update helpers.
 - **Canonical Persistence (`serialize.ts`)**:
   - `serializeProject(project)` — deterministic canonical JSON (lexicographically sorted keys, `undefined` omitted, 2-space indent, trailing `\n`).
-  - `deserializeProject(jsonText, registry?)` — parses and validates schema version, metadata, embedded assets, numeric bounds, shape IDs, unique die IDs, and face overrides.
+  - `deserializeProject(jsonText, registry?)` — parses and validates schema version, metadata, embedded assets, numeric bounds, point-cut scopes (`all`, `acute-tips-only`, `by-angle`, `by-group`) and optional `groups`, shape IDs, unique die IDs, and face overrides.
 - **Undo / Redo (`history.ts`)**:
   - `ProjectHistory` — immutable history stack (`push`, `undo`, `redo`, `canUndo`, `canRedo`, `pastCount`, `futureCount`) ignoring canonically identical pushes, coalescing consecutive pushes with matching `coalesceKey` into a single undo step, and capping past depth (`100` by default).
 

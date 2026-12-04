@@ -50,9 +50,9 @@ describe('resolveDieConfig', () => {
     });
     expect(resolved.finSupports).toEqual({
       enabled: true,
-      finDepthMm: 1.0,
-      finThicknessMm: 0.4,
-      tipClearanceMm: 1.5,
+      finDepthMm: 2.0,
+      finThicknessMm: 0.45,
+      tipClearanceMm: 0.5,
     });
   });
 

@@ -63,9 +63,9 @@ export function createDefaultStyleConfig(): StyleConfig {
     blankWallThicknessMm: 1.0,
     finSupports: {
       enabled: false,
-      finDepthMm: 1.0,
-      finThicknessMm: 0.4,
-      tipClearanceMm: 1.5,
+      finDepthMm: 2.0,
+      finThicknessMm: 0.45,
+      tipClearanceMm: 0.5,
     },
     printability: {
       minFeatureWidthMm: 0.25,
