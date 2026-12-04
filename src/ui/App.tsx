@@ -1,4 +1,6 @@
 import {
+  addEmbeddedFontAsset,
+  addEmbeddedSvgAsset,
   clearFaceOverride,
   updateDie,
   updateFaceOverride,
@@ -9,8 +11,9 @@ import { DieInspector } from './components/DieInspector';
 import { ExportDialog } from './components/ExportDialog';
 import { FaceInspector } from './components/FaceInspector';
 import { SetInspector } from './components/SetInspector';
-import { Toolbar } from './components/Toolbar';
+import { Toolbar, type WorkspaceViewMode } from './components/Toolbar';
 import { type InspectorTab, useProjectController } from './useProjectController';
+import { FaceContactSheet, SetPlatterViewport } from './views';
 import { DiceViewport } from './viewport';
 
 const TABS: ReadonlyArray<{ readonly id: InspectorTab; readonly label: string }> = [
@@ -18,6 +21,12 @@ const TABS: ReadonlyArray<{ readonly id: InspectorTab; readonly label: string }>
   { id: 'die', label: 'Die' },
   { id: 'face', label: 'Face' },
 ];
+
+const VIEWPORT_LABELS: Readonly<Record<WorkspaceViewMode, string>> = {
+  single: '3D Die Viewport',
+  platter: '3D Set Platter Viewport',
+  contact: '2D Face Contact Sheet',
+};
 
 export function App() {
   const c = useProjectController();
@@ -30,6 +39,8 @@ export function App() {
         isDirty={c.isDirty}
         canUndo={c.canUndo}
         canRedo={c.canRedo}
+        viewMode={c.viewMode}
+        onChangeViewMode={c.setViewMode}
         onRenameProject={(name) =>
           c.commitProject({ ...project, metadata: { ...project.metadata, name } }, 'project-name')
         }
@@ -44,9 +55,7 @@ export function App() {
       {c.appError && (
         <div className="error-banner" role="alert">
           <span>{c.appError}</span>
-          <button type="button" className="btn btn-xs" onClick={c.clearAppError}>
-            Dismiss
-          </button>
+          <button type="button" className="btn btn-xs" onClick={c.clearAppError}>Dismiss</button>
         </div>
       )}
 
@@ -61,57 +70,75 @@ export function App() {
           onSelectFace={c.selectFace}
         />
 
-        <section className="viewport-stage" aria-label="3D Die Viewport">
-          <DiceViewport
-            buildResult={c.buildResult}
-            isBuilding={c.isBuilding}
-            buildError={c.buildError}
-            pointCut={c.activePointCut}
-            selectedFaceIndex={c.selectedFaceIndex}
-            selectedFaceLabel={c.selectedFaceLabel}
-            onSelectFace={c.selectFace}
-            orthographic={c.orthographic}
-            onSetOrthographic={c.setOrthographic}
-            showGuides={c.showGuides}
-            onToggleGuides={c.toggleGuides}
-          />
+        <section className="viewport-stage" aria-label={VIEWPORT_LABELS[c.viewMode]}>
+          {c.viewMode === 'single' && (
+            <DiceViewport
+              buildResult={c.buildResult}
+              isBuilding={c.isBuilding}
+              buildError={c.buildError}
+              pointCut={c.activePointCut}
+              selectedFaceIndex={c.selectedFaceIndex}
+              selectedFaceLabel={c.selectedFaceLabel}
+              onSelectFace={c.selectFace}
+              orthographic={c.orthographic}
+              onSetOrthographic={c.setOrthographic}
+              showGuides={c.showGuides}
+              onToggleGuides={c.toggleGuides}
+            />
+          )}
+          {c.viewMode === 'platter' && (
+            <SetPlatterViewport
+              project={project}
+              activeDieId={activeDie.id}
+              geometryClient={c.geometryClient}
+              onSelectDie={c.selectDie}
+              onOpenSingleDie={c.openSingleDie}
+            />
+          )}
+          {c.viewMode === 'contact' && (
+            <FaceContactSheet
+              project={project}
+              activeDieId={activeDie.id}
+              selectedFaceIndex={c.selectedFaceIndex}
+              onSelectFace={c.selectFace}
+              onInspectFace3D={c.inspectFace3D}
+            />
+          )}
         </section>
 
         <aside className="sidebar-right" aria-label="Style and geometry inspector">
           <div className="inspector-tabs" role="tablist">
-            {TABS.map((tab) => {
-              const active = c.inspectorTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={`tab-btn${active ? ' active' : ''}`}
-                  onClick={() => c.setInspectorTab(tab.id)}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={c.inspectorTab === tab.id}
+                className={`tab-btn${c.inspectorTab === tab.id ? ' active' : ''}`}
+                onClick={() => c.setInspectorTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
 
           <div className="inspector-body" role="tabpanel">
             {c.inspectorTab === 'set' && (
               <SetInspector
                 defaults={project.defaults}
-                onUpdateDefaults={(patch, coalesceKey) =>
-                  c.commitProject(updateProjectDefaults(project, patch), coalesceKey)
-                }
+                embeddedFonts={project.assets.fonts}
+                onUpdateDefaults={(patch, key) => c.commitProject(updateProjectDefaults(project, patch), key)}
+                onUploadFont={(asset) => {
+                  const { project: next, assetId } = addEmbeddedFontAsset(project, asset);
+                  c.commitProject(updateProjectDefaults(next, { fontRef: { kind: 'embedded', assetId } }));
+                }}
               />
             )}
             {c.inspectorTab === 'die' && (
               <DieInspector
                 project={project}
                 die={activeDie}
-                onUpdateDie={(patch, coalesceKey) =>
-                  c.commitProject(updateDie(project, activeDie.id, patch), coalesceKey)
-                }
+                onUpdateDie={(patch, key) => c.commitProject(updateDie(project, activeDie.id, patch), key)}
               />
             )}
             {c.inspectorTab === 'face' && (
@@ -119,12 +146,12 @@ export function App() {
                 project={project}
                 die={activeDie}
                 faceIndex={c.selectedFaceIndex}
-                onUpdateFace={(faceIdx, patch, coalesceKey) =>
-                  c.commitProject(updateFaceOverride(project, activeDie.id, faceIdx, patch), coalesceKey)
-                }
-                onClearFace={(faceIdx) =>
-                  c.commitProject(clearFaceOverride(project, activeDie.id, faceIdx))
-                }
+                onUpdateFace={(idx, patch, key) => c.commitProject(updateFaceOverride(project, activeDie.id, idx, patch), key)}
+                onClearFace={(idx) => c.commitProject(clearFaceOverride(project, activeDie.id, idx))}
+                onAddSvgForFace={(idx, asset) => {
+                  const { project: next, assetId } = addEmbeddedSvgAsset(project, asset);
+                  c.commitProject(updateFaceOverride(next, activeDie.id, idx, { content: { kind: 'svg', assetId } }));
+                }}
               />
             )}
           </div>
