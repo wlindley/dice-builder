@@ -1,14 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  type DiceProject,
-  ProjectHistory,
-  addDieToProject,
-  createDieConfig,
-  createExtendedMasterSetProject,
-  createSingleDieProject,
-  createStandardSetProject,
-  removeDieFromProject,
-  resolveDieConfig,
+  type DiceProject, ProjectHistory, addDieToProject, createDieConfig, createExtendedMasterSetProject,
+  createSingleDieProject, createStandardSetProject, removeDieFromProject, resolveDieConfig,
 } from '../project';
 import { type ShapeId, defaultShapeRegistry } from '../shapes';
 import { BrowserProjectFilePort, IndexedDbAutoSavePort, ProjectSession } from '../storage';
@@ -28,9 +21,7 @@ const TEMPLATE_BUILDERS: Readonly<Record<NewTemplateKind, () => DiceProject>> = 
 
 export function useProjectController() {
   const [history, setHistory] = useState<ProjectHistory>(() => new ProjectHistory(createStandardSetProject()));
-  const [session] = useState<ProjectSession>(
-    () => new ProjectSession(new BrowserProjectFilePort(), new IndexedDbAutoSavePort(), history.current),
-  );
+  const [session] = useState(() => new ProjectSession(new BrowserProjectFilePort(), new IndexedDbAutoSavePort(), history.current));
   const [activeDieId, setActiveDieId] = useState<string>(history.current.dice[0]?.id ?? 'd4-tetra');
   const [selectedFaceIndex, setSelectedFaceIndex] = useState<number | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('set');
@@ -42,6 +33,7 @@ export function useProjectController() {
   const [exportOpen, setExportOpen] = useState(false);
   const [appError, setAppError] = useState<string | null>(null);
   const [saveRevision, setSaveRevision] = useState(0);
+  const [projectRevision, setProjectRevision] = useState(0);
   const userEditedRef = useRef(false);
 
   const project = history.current;
@@ -53,32 +45,39 @@ export function useProjectController() {
     ? null
     : (faceDescriptors.find((f) => f.faceIndex === selectedFaceIndex)?.displayLabel ?? null);
 
-  const preview = useWorkerPreview(project, activeDie.id, previewMode, showPrintPose, session, setAppError);
+  const preview = useWorkerPreview(
+    project, activeDie.id, previewMode, showPrintPose, session, setAppError, viewMode === 'single',
+  );
   const analysisReport = useDieAnalysis(project, activeDie.id);
+
+  const resetLoadedProject = useCallback((next: DiceProject, isUserEdit: boolean) => {
+    if (isUserEdit) {
+      userEditedRef.current = true;
+      setAppError(null);
+    }
+    setHistory(new ProjectHistory(next));
+    setActiveDieId(next.dice[0]?.id ?? '');
+    setSelectedFaceIndex(null);
+    setPreviewMode('master');
+    setShowPrintPose(false);
+    setInspectorTab('set');
+    setProjectRevision((r) => r + 1);
+  }, []);
 
   useEffect(() => {
     let active = true;
     void session.restoreAutoSave().then((restored) => {
-      if (!active || !restored || userEditedRef.current) return;
-      setHistory(new ProjectHistory(restored));
-      setActiveDieId(restored.dice[0]?.id ?? '');
-      setSelectedFaceIndex(null);
+      if (active && restored && !userEditedRef.current) resetLoadedProject(restored, false);
     });
     return () => { active = false; };
-  }, [session]);
+  }, [resetLoadedProject, session]);
 
   const commitProject = useCallback((next: DiceProject, coalesceKey?: string) => {
     userEditedRef.current = true;
     setHistory((prev) => prev.push(next, coalesceKey));
   }, []);
 
-  const replaceProject = useCallback((next: DiceProject) => {
-    userEditedRef.current = true;
-    setHistory(new ProjectHistory(next));
-    setActiveDieId(next.dice[0]?.id ?? '');
-    setSelectedFaceIndex(null);
-    setAppError(null);
-  }, []);
+  const replaceProject = useCallback((next: DiceProject) => resetLoadedProject(next, true), [resetLoadedProject]);
 
   const selectDie = useCallback((dieId: string) => {
     setActiveDieId(dieId);
@@ -161,7 +160,7 @@ export function useProjectController() {
 
   return {
     project, activeDie, activeDieId, activePointCut, selectedFaceIndex, selectedFaceLabel,
-    inspectorTab, setInspectorTab, viewMode, setViewMode,
+    inspectorTab, setInspectorTab, viewMode, setViewMode, projectRevision,
     previewMode, setPreviewMode, showPrintPose, togglePrintPose, analysisReport,
     orthographic, setOrthographic, showGuides, toggleGuides: () => setShowGuides((v) => !v),
     exportOpen, setExportOpen, ...preview,

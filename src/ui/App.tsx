@@ -74,6 +74,7 @@ export function App() {
         <section className="viewport-stage" aria-label={VIEWPORT_LABELS[c.viewMode]}>
           {c.viewMode === 'single' && (
             <DiceViewport
+              projectRevision={c.projectRevision}
               buildResult={c.buildResult}
               isBuilding={c.isBuilding}
               buildError={c.buildError}
@@ -95,8 +96,13 @@ export function App() {
           {c.viewMode === 'platter' && (
             <SetPlatterViewport
               project={project}
+              projectRevision={c.projectRevision}
               activeDieId={activeDie.id}
               geometryClient={c.geometryClient}
+              previewMode={c.previewMode}
+              onSetPreviewMode={c.setPreviewMode}
+              showPrintPose={c.showPrintPose}
+              onTogglePrintPose={c.togglePrintPose}
               onSelectDie={c.selectDie}
               onOpenSingleDie={c.openSingleDie}
             />
@@ -132,6 +138,8 @@ export function App() {
                 defaults={project.defaults}
                 embeddedFonts={project.assets.fonts}
                 maxEngravingDepthMm={computeMaxEngravingDepthMm(project)}
+                previewMode={c.previewMode}
+                onToggleBlankPreview={() => c.setPreviewMode((m) => (m === 'blank' ? 'master' : 'blank'))}
                 onUpdateDefaults={(patch, key) => c.commitProject(updateProjectDefaults(project, patch), key)}
                 onUploadFont={(asset) => {
                   const { project: next, assetId } = addEmbeddedFontAsset(project, asset);

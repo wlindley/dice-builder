@@ -36,6 +36,7 @@ export function useWorkerPreview(
   showPrintPose: boolean,
   session: ProjectSession,
   onAppError: (msg: string) => void,
+  enabled: boolean,
 ) {
   const [geometryClient, setGeometryClient] = useState<GeometryClient | null>(null);
   const [buildResult, setBuildResult] = useState<DieBuildResult | null>(null);
@@ -92,9 +93,9 @@ export function useWorkerPreview(
   }, [geometryClient]);
 
   useEffect(() => {
-    if (!geometryClient || !activeDieId || !schedulerRef.current) return;
+    if (!enabled || !geometryClient || !activeDieId || !schedulerRef.current) return;
     schedulerRef.current.enqueue({ project, dieId: activeDieId, previewMode, showPrintPose });
-  }, [geometryClient, project, activeDieId, previewMode, showPrintPose]);
+  }, [enabled, geometryClient, project, activeDieId, previewMode, showPrintPose]);
 
   return { geometryClient, buildResult, isBuilding, buildError };
 }
