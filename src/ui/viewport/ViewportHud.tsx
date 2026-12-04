@@ -1,21 +1,24 @@
 import type { CSSProperties } from 'react';
 import type { DieBuildResult } from '../../geometry';
+import { ViewportBottomBar } from './ViewportBottomBar';
 
 export interface ViewportHudProps {
   readonly buildResult: DieBuildResult | null;
   readonly isBuilding: boolean;
   readonly buildError: string | null;
   readonly selectedFaceIndex: number | null;
+  readonly selectedFaceLabel?: string | null;
   readonly orthographic: boolean;
   readonly showGuides: boolean;
   readonly onResetOrbit: () => void;
   readonly onClearFaceSnap: () => void;
-  readonly onToggleOrthographic: () => void;
+  readonly onSetOrthographic: (orthographic: boolean) => void;
   readonly onToggleGuides: () => void;
 }
 
-const barStyle: CSSProperties = {
+const topBarStyle: CSSProperties = {
   position: 'absolute',
+  top: 12,
   left: 12,
   right: 12,
   display: 'flex',
@@ -35,6 +38,16 @@ const groupStyle: CSSProperties = {
   pointerEvents: 'auto',
 };
 
+const segmentedGroupStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  borderRadius: 6,
+  overflow: 'hidden',
+  border: '1px solid rgba(148, 163, 184, 0.32)',
+  background: 'rgba(15, 23, 42, 0.78)',
+  backdropFilter: 'blur(6px)',
+};
+
 function buttonStyle(active = false): CSSProperties {
   return {
     appearance: 'none',
@@ -50,96 +63,87 @@ function buttonStyle(active = false): CSSProperties {
   };
 }
 
-function StatusBadge({
-  buildResult,
-  isBuilding,
-  buildError,
-}: Pick<ViewportHudProps, 'buildResult' | 'isBuilding' | 'buildError'>) {
-  const base: CSSProperties = {
-    pointerEvents: 'auto',
+function segmentButtonStyle(active: boolean): CSSProperties {
+  return {
+    appearance: 'none',
+    border: 'none',
+    background: active ? '#0ea5e9' : 'transparent',
+    color: active ? '#f8fafc' : '#94a3b8',
     padding: '5px 10px',
-    borderRadius: 6,
-    backdropFilter: 'blur(6px)',
-    border: '1px solid rgba(148, 163, 184, 0.24)',
-    background: 'rgba(15, 23, 42, 0.82)',
-    color: '#cbd5e1',
+    fontSize: 12,
+    fontWeight: active ? 600 : 500,
+    cursor: 'pointer',
   };
+}
 
-  if (buildError) {
-    return (
-      <div
-        role="alert"
-        style={{
-          ...base,
-          background: 'rgba(127, 29, 29, 0.88)',
-          borderColor: 'rgba(248, 113, 113, 0.5)',
-          color: '#fee2e2',
-        }}
-      >
-        Build failed: {buildError}
-      </div>
-    );
-  }
-  if (isBuilding) {
-    return <div style={{ ...base, color: '#7dd3fc' }}>Building…</div>;
-  }
-  if (!buildResult) {
-    return <div style={base}>Ready</div>;
-  }
-
-  const { validation, mesh } = buildResult;
-  const label = validation.isManifold
-    ? `Manifold ✓ · ${mesh.triangleCount.toLocaleString()} tris · ${mesh.volumeMm3.toFixed(1)} mm³`
-    : `Non-Manifold ⚠ · ${mesh.triangleCount.toLocaleString()} tris · ${mesh.volumeMm3.toFixed(1)} mm³`;
+function ProjectionSegmentedControl({
+  orthographic,
+  onSetOrthographic,
+}: Pick<ViewportHudProps, 'orthographic' | 'onSetOrthographic'>) {
   return (
-    <div
-      style={{
-        ...base,
-        color: validation.isManifold ? '#86efac' : '#fde68a',
-      }}
-    >
-      {label}
+    <div role="group" aria-label="Camera projection" style={segmentedGroupStyle}>
+      <button
+        type="button"
+        aria-pressed={!orthographic}
+        style={segmentButtonStyle(!orthographic)}
+        onClick={() => onSetOrthographic(false)}
+      >
+        Perspective
+      </button>
+      <button
+        type="button"
+        aria-pressed={orthographic}
+        style={segmentButtonStyle(orthographic)}
+        onClick={() => onSetOrthographic(true)}
+      >
+        Orthographic
+      </button>
     </div>
   );
 }
 
-/** Floating HUD overlay providing camera controls and mesh status. */
+/** Floating HUD overlay providing camera controls, face badge, and mesh status. */
 export function ViewportHud(props: ViewportHudProps) {
   const {
     buildResult,
     isBuilding,
     buildError,
     selectedFaceIndex,
+    selectedFaceLabel,
     orthographic,
     showGuides,
     onResetOrbit,
     onClearFaceSnap,
-    onToggleOrthographic,
+    onSetOrthographic,
     onToggleGuides,
   } = props;
 
+  const faceBadgeText =
+    selectedFaceIndex === null
+      ? null
+      : selectedFaceLabel
+        ? `Face: ${selectedFaceLabel}`
+        : `Face #${selectedFaceIndex + 1}`;
+
   return (
     <>
-      <div style={{ ...barStyle, top: 12 }}>
+      <div style={topBarStyle}>
         <div style={groupStyle}>
           <button type="button" style={buttonStyle(false)} onClick={onResetOrbit}>
             Reset Orbit
           </button>
-          <button
-            type="button"
-            aria-pressed={orthographic}
-            style={buttonStyle(orthographic)}
-            onClick={onToggleOrthographic}
-          >
-            {orthographic ? 'Ortho' : 'Persp'}
-          </button>
+          <ProjectionSegmentedControl
+            orthographic={orthographic}
+            onSetOrthographic={onSetOrthographic}
+          />
           <button
             type="button"
             aria-pressed={showGuides}
+            title="Show face boundary, inscribed circle, and center crosshair on the selected face"
             style={buttonStyle(showGuides)}
             onClick={onToggleGuides}
           >
-            Guides
+            Face Guides
           </button>
           {selectedFaceIndex !== null && (
             <button type="button" style={buttonStyle(true)} onClick={onClearFaceSnap}>
@@ -147,25 +151,19 @@ export function ViewportHud(props: ViewportHudProps) {
             </button>
           )}
         </div>
-        {selectedFaceIndex !== null && (
-          <div
-            style={{
-              ...buttonStyle(true),
-              pointerEvents: 'none',
-              cursor: 'default',
-            }}
-          >
-            Face #{selectedFaceIndex + 1}
+        {faceBadgeText && (
+          <div style={{ ...buttonStyle(true), pointerEvents: 'none', cursor: 'default' }}>
+            {faceBadgeText}
           </div>
         )}
       </div>
-      <div style={{ ...barStyle, bottom: 12 }}>
-        <StatusBadge
-          buildResult={buildResult}
-          isBuilding={isBuilding}
-          buildError={buildError}
-        />
-      </div>
+      <ViewportBottomBar
+        buildResult={buildResult}
+        isBuilding={isBuilding}
+        buildError={buildError}
+        selectedFaceIndex={selectedFaceIndex}
+        showGuides={showGuides}
+      />
     </>
   );
 }
