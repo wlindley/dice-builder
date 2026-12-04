@@ -2,12 +2,13 @@ import type { DieAnalysisReport } from '../../analysis';
 import type { DieBuildResult } from '../../geometry';
 import type { PointCutConfig } from '../../shapes';
 
-/** Preview geometry mode for the 3D viewport: engraved master or unnumbered blank. */
-export type DiePreviewMode = 'master' | 'blank';
+/** Preview geometry mode for the 3D viewport: engraved master, unnumbered blank, or X-Ray clearance. */
+export type DiePreviewMode = 'master' | 'blank' | 'xray';
 
 /** Props for the interactive 3D viewport and face-normal inspector. */
 export interface DiceViewportProps {
   readonly buildResult: DieBuildResult | null;
+  readonly blankBuildResult?: DieBuildResult | null;
   readonly projectRevision?: number;
   readonly pointCut?: PointCutConfig;
   readonly analysisReport?: DieAnalysisReport | null;

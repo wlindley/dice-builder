@@ -1,15 +1,19 @@
 import * as THREE from 'three';
-import type { IndexedMesh } from '../../geometry';
-import type { PointCutConfig, PolyhedronSpec } from '../../shapes';
 import { PERSPECTIVE_FOV_DEG } from './cameraFraming';
-import { buildCavityVertexColors } from './cavityShading';
+import { createBlankXrayMaterial } from './previewMeshes';
+
+export {
+  buildCrispBufferGeometry,
+  createBlankXrayMaterial,
+  updateDiePreviewMesh,
+  updateXrayPreviewMeshes,
+} from './previewMeshes';
 
 const CAMERA_NEAR_MM = 0.1;
 const CAMERA_FAR_MM = 500;
 const SCENE_BG_COLOR = 0x0f172a;
-const UNIFORM_RESIN_RGB: readonly [number, number, number] = [0.84, 0.81, 0.76];
 
-/** Studio cameras, lighting, grid, and mesh container managed by DiceViewport. */
+/** Studio cameras, lighting, grid, and mesh containers managed by DiceViewport. */
 export interface ViewportSceneRig {
   readonly scene: THREE.Scene;
   readonly perspCamera: THREE.PerspectiveCamera;
@@ -17,29 +21,37 @@ export interface ViewportSceneRig {
   readonly cameraKeyLight: THREE.DirectionalLight;
   readonly grid: THREE.GridHelper;
   readonly dieMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  readonly blankMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   readonly guideSlot: THREE.Group;
 }
 
-/** Creates the Three.js scene with camera-linked studio lighting and ground mm grid. */
+/** Creates the Three.js scene with camera-linked studio lighting, ground grid, and preview meshes. */
 export function createViewportSceneRig(aspect: number): ViewportSceneRig {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SCENE_BG_COLOR);
   const cameraKeyLight = addStudioLights(scene);
-
   const grid = createGroundGrid();
   scene.add(grid);
 
-  const material = new THREE.MeshStandardMaterial({
+  const dieMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
     roughness: 0.82,
     metalness: 0.0,
   });
-  const dieMesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+  const dieMesh = new THREE.Mesh(new THREE.BufferGeometry(), dieMat);
   dieMesh.name = 'die-preview-mesh';
   dieMesh.castShadow = true;
   dieMesh.receiveShadow = true;
   scene.add(dieMesh);
+
+  const blankMesh = new THREE.Mesh(new THREE.BufferGeometry(), createBlankXrayMaterial());
+  blankMesh.name = 'blank-xray-mesh';
+  blankMesh.visible = false;
+  blankMesh.castShadow = false;
+  blankMesh.receiveShadow = true;
+  blankMesh.renderOrder = 1;
+  scene.add(blankMesh);
 
   const guideSlot = new THREE.Group();
   guideSlot.name = 'face-guide-slot';
@@ -52,13 +64,11 @@ export function createViewportSceneRig(aspect: number): ViewportSceneRig {
   const orthoCamera = new THREE.OrthographicCamera(
     -halfH * aspect, halfH * aspect, halfH, -halfH, CAMERA_NEAR_MM, CAMERA_FAR_MM,
   );
-
-  return { scene, perspCamera, orthoCamera, cameraKeyLight, grid, dieMesh, guideSlot };
+  return { scene, perspCamera, orthoCamera, cameraKeyLight, grid, dieMesh, blankMesh, guideSlot };
 }
 
 function addStudioLights(scene: THREE.Scene): THREE.DirectionalLight {
   scene.add(new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.85));
-
   const cameraKeyLight = new THREE.DirectionalLight(0xfffaf0, 1.35);
   cameraKeyLight.position.set(28, 36, 32);
   configureKeyLightShadow(cameraKeyLight);
@@ -68,7 +78,6 @@ function addStudioLights(scene: THREE.Scene): THREE.DirectionalLight {
   const fill = new THREE.DirectionalLight(0x93c5fd, 0.38);
   fill.position.set(-32, 14, 18);
   scene.add(fill);
-
   const rim = new THREE.DirectionalLight(0xe2e8f0, 0.40);
   rim.position.set(-14, -22, -34);
   scene.add(rim);
@@ -82,10 +91,9 @@ function configureKeyLightShadow(light: THREE.DirectionalLight): void {
   light.shadow.normalBias = 0.008;
   // Tight ±18 mm frustum maximizes texel density across standard dice for crisp cavity shadows.
   const halfExtent = 18;
-  light.shadow.camera.left = -halfExtent;
-  light.shadow.camera.right = halfExtent;
-  light.shadow.camera.top = halfExtent;
-  light.shadow.camera.bottom = -halfExtent;
+  Object.assign(light.shadow.camera, {
+    left: -halfExtent, right: halfExtent, top: halfExtent, bottom: -halfExtent,
+  });
   light.shadow.camera.updateProjectionMatrix();
 }
 
@@ -119,57 +127,4 @@ function createGroundGrid(): THREE.GridHelper {
     mat.opacity = 0.45;
   }
   return grid;
-}
-
-/**
- * Converts an indexed Manifold mesh into a non-indexed BufferGeometry with
- * per-triangle flat normals and optional recessed-cavity AO vertex colors.
- */
-export function buildCrispBufferGeometry(
-  mesh: IndexedMesh,
-  spec?: PolyhedronSpec,
-  pointCut?: PointCutConfig,
-): THREE.BufferGeometry {
-  const indexed = new THREE.BufferGeometry();
-  indexed.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3));
-  indexed.setIndex(new THREE.BufferAttribute(mesh.indices, 1));
-  const crisp = indexed.toNonIndexed();
-  indexed.dispose();
-  crisp.computeVertexNormals();
-  if (spec) {
-    const posArr = crisp.getAttribute('position').array;
-    const normArr = crisp.getAttribute('normal').array;
-    const pos = posArr instanceof Float32Array ? posArr : new Float32Array(posArr);
-    const norm = normArr instanceof Float32Array ? normArr : new Float32Array(normArr);
-    const colors = buildCavityVertexColors(pos, norm, spec, pointCut);
-    crisp.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  }
-  crisp.computeBoundingSphere();
-  return crisp;
-}
-
-/** Updates `dieMesh` geometry and material for cavity-shaded master or uniform resin preview. */
-export function updateDiePreviewMesh(
-  dieMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>,
-  mesh: IndexedMesh,
-  spec: PolyhedronSpec,
-  pointCut: PointCutConfig | undefined,
-  useCavityShading: boolean,
-): void {
-  dieMesh.geometry.dispose();
-  dieMesh.geometry = buildCrispBufferGeometry(
-    mesh,
-    useCavityShading ? spec : undefined,
-    useCavityShading ? pointCut : undefined,
-  );
-  if (dieMesh.material.vertexColors !== useCavityShading) {
-    dieMesh.material.vertexColors = useCavityShading;
-    dieMesh.material.needsUpdate = true;
-  }
-  if (useCavityShading) {
-    dieMesh.material.color.setHex(0xffffff);
-  } else {
-    dieMesh.material.color.setRGB(...UNIFORM_RESIN_RGB);
-  }
-  dieMesh.visible = true;
 }

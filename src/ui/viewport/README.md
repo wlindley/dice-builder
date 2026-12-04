@@ -6,7 +6,10 @@ Interactive 3D WebGL viewport & Face-Normal Inspector for Dice Builder.
 
 Import all public symbols from `./ui/viewport`:
 
-- **`DiceViewport`**: React component accepting `DiceViewportProps` (`buildResult`, `projectRevision`, `pointCut`, `analysisReport`, `previewMode`, `onSetPreviewMode`, `showPrintPose`, `onTogglePrintPose`, `isBuilding`, `buildError`, `selectedFaceIndex`, `selectedFaceLabel`, `onSelectFace`, `orthographic`, `onSetOrthographic`, `showGuides`, `onToggleGuides`).
+- **`DiceViewport`**: React component accepting `DiceViewportProps` (`buildResult`, `blankBuildResult`, `projectRevision`, `pointCut`, `analysisReport`, `previewMode`: `'master' | 'blank' | 'xray'`, `onSetPreviewMode`, `showPrintPose`, `onTogglePrintPose`, `isBuilding`, `buildError`, `selectedFaceIndex`, `selectedFaceLabel`, `onSelectFace`, `orthographic`, `onSetOrthographic`, `showGuides`, `onToggleGuides`).
+- **X-Ray & Preview Mesh Sync (`previewMeshes.ts`, `sceneBuilder.ts`)**:
+  - `ViewportSceneRig` owns `dieMesh` and `blankMesh` (`'blank-xray-mesh'`, amber-gold `0xeab308`, `roughness: 0.72`).
+  - `updateXrayPreviewMeshes` renders `dieMesh` as a translucent shell (`opacity: 0.30`, `depthWrite: false`, `renderOrder: 2`) retaining cavity vertex colors in canonical mode, with `blankMesh` (`renderOrder: 1`) aligned inside.
 - **Pure Camera & Picking Math (`cameraMath.ts`)**:
   - `computeFaceNormalPose(face, dieRadiusMm, distanceFactor?)` — computes a right-handed camera pose along `face.frame.normal` with `up = face.frame.vAxis`.
   - `matchPointToFaceIndex(spec, worldPoint, worldNormal?)` — maps a 3D surface hit point (and optional normal) to its `FaceSpec.faceIndex`.

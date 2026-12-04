@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
-import * as THREE from 'three';
 import { computeDefaultOrbitPose, syncCameraForModeSwitch } from './cameraFraming';
 import { type FaceCameraPose, computeBoundingRadius, computeFaceNormalPose } from './cameraMath';
 import { createCameraTween } from './cameraTween';
 import { buildFaceGuideGroup, disposeGuideGroup } from './guideMesh';
-import { updateDiePreviewMesh } from './sceneBuilder';
+import { updateXrayPreviewMeshes } from './sceneBuilder';
 import type { DiceViewportProps } from './types';
 import { ViewportHud } from './ViewportHud';
 import { ViewportRuntime } from './viewportRuntime';
@@ -23,6 +22,7 @@ function tweenToPose(runtime: ViewportRuntime, pose: FaceCameraPose): void {
 export function DiceViewport(props: DiceViewportProps) {
   const {
     buildResult,
+    blankBuildResult = null,
     projectRevision,
     pointCut,
     analysisReport,
@@ -72,29 +72,22 @@ export function DiceViewport(props: DiceViewportProps) {
   useEffect(() => {
     const runtime = runtimeRef.current;
     if (!runtime) return;
-    if (!buildResult) {
-      runtime.rig.dieMesh.geometry.dispose();
-      runtime.rig.dieMesh.geometry = new THREE.BufferGeometry();
-      runtime.rig.dieMesh.visible = false;
-      return;
-    }
-    const useCavityShading = previewMode !== 'blank' && !showPrintPose;
-    updateDiePreviewMesh(
-      runtime.rig.dieMesh,
-      buildResult.mesh,
-      buildResult.spec,
+    updateXrayPreviewMeshes(
+      runtime.rig,
+      buildResult,
+      blankBuildResult,
       pointCut,
-      useCavityShading,
+      previewMode,
+      showPrintPose,
     );
-    // Rotate Z-up slicer print mesh by -90 deg X into Three.js Y-up so vertex/fins rest on y = 0.
-    runtime.rig.dieMesh.rotation.x = showPrintPose ? -Math.PI / 2 : 0;
+    if (!buildResult) return;
     runtime.rig.grid.position.y = showPrintPose ? -0.05 : buildResult.mesh.bounds.min.y - 1.5;
 
     if (!hasFramedRef.current && latestRef.current.selectedFaceIndex === null) {
       hasFramedRef.current = true;
       tweenToPose(runtime, computeDefaultOrbitPose(computeBoundingRadius(buildResult.spec)));
     }
-  }, [buildResult, pointCut, previewMode, showPrintPose]);
+  }, [buildResult, blankBuildResult, pointCut, previewMode, showPrintPose]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;

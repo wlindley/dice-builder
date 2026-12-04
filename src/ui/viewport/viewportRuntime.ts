@@ -67,6 +67,8 @@ export class ViewportRuntime {
     disposeGuideGroup(this.rig.guideSlot);
     this.rig.dieMesh.geometry.dispose();
     this.rig.dieMesh.material.dispose();
+    this.rig.blankMesh.geometry.dispose();
+    this.rig.blankMesh.material.dispose();
     this.rig.grid.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();

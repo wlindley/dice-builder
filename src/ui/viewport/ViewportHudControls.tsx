@@ -117,6 +117,15 @@ export function PreviewModeSegmentedControl({
       >
         Insert Blank
       </button>
+      <button
+        type="button"
+        aria-pressed={previewMode === 'xray'}
+        title="Translucent master shell with solid insert blank inside to check clearance"
+        style={segmentButtonStyle(previewMode === 'xray')}
+        onClick={() => onSetPreviewMode('xray')}
+      >
+        X-Ray
+      </button>
     </div>
   );
 }
