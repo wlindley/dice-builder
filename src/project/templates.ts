@@ -27,7 +27,7 @@ export function createDefaultStyleConfig(): StyleConfig {
   return {
     fontRef: { kind: 'bundled', id: 'open-sans-bold' },
     engravingDepthMm: 0.8,
-    draftAngleDeg: 10,
+    draftAngleDeg: 0,
     fontScale: 0.62,
     twoDigitScale: 0.82,
     letterSpacingEm: 0.0,
@@ -36,7 +36,7 @@ export function createDefaultStyleConfig(): StyleConfig {
     rotationDeg: 0.0,
     indicator69: {
       style: 'dot',
-      placement: 'below',
+      placement: 'bottom-right',
       sizeMm: 0.9,
       widthMm: 3.0,
       offsetMm: 0.6,

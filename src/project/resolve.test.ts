@@ -42,7 +42,7 @@ describe('resolveDieConfig', () => {
     expect(resolved.hasSixAndNine).toBe(true);
     expect(resolved.indicator69).toEqual({
       style: 'underline',
-      placement: 'below',
+      placement: 'bottom-right',
       sizeMm: 0.9,
       widthMm: 3.0,
       offsetMm: 0.6,

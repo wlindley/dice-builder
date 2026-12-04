@@ -14,7 +14,7 @@ describe('templates', () => {
 
     expect(style.fontRef).toEqual({ kind: 'bundled', id: 'open-sans-bold' });
     expect(style.engravingDepthMm).toBe(0.8);
-    expect(style.draftAngleDeg).toBe(10);
+    expect(style.draftAngleDeg).toBe(0);
     expect(style.fontScale).toBe(0.62);
     expect(style.twoDigitScale).toBe(0.82);
     expect(style.letterSpacingEm).toBe(0);
@@ -23,7 +23,7 @@ describe('templates', () => {
     expect(style.rotationDeg).toBe(0);
     expect(style.indicator69).toEqual({
       style: 'dot',
-      placement: 'below',
+      placement: 'bottom-right',
       sizeMm: 0.9,
       widthMm: 3.0,
       offsetMm: 0.6,
