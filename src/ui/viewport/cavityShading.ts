@@ -6,10 +6,11 @@ export type CavitySurfaceKind = 'outer' | 'engraving-wall' | 'engraving-floor';
 const OUTER_PLANE_THRESHOLD_MM = -0.025;
 const FLOOR_NORMAL_DOT_THRESHOLD = 0.72;
 
+// Warm light resin family with subtle AO depth tint so drafted walls vividly show light gradients.
 const SURFACE_RGB: Readonly<Record<CavitySurfaceKind, readonly [number, number, number]>> = {
-  outer: [0.80, 0.77, 0.71],
-  'engraving-wall': [0.14, 0.20, 0.29],
-  'engraving-floor': [0.06, 0.09, 0.16],
+  outer: [0.84, 0.81, 0.76],
+  'engraving-wall': [0.79, 0.76, 0.71],
+  'engraving-floor': [0.67, 0.64, 0.59],
 };
 
 function shouldTrimVertex(
@@ -102,7 +103,7 @@ function triangleNormal(normals: Float32Array, offset: number): Vec3 {
 
 /**
  * Computes packed linear-RGB vertex colors for a non-indexed triangle mesh so
- * recessed engraving floors and walls retain sharp ink contrast at any view angle.
+ * recessed engraving floors and walls retain gentle AO depth without darkening resin hue.
  */
 export function buildCavityVertexColors(
   positions: Float32Array,

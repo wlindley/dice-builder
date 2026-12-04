@@ -88,7 +88,7 @@ describe('classifyTriangleSurface', () => {
 });
 
 describe('buildCavityVertexColors', () => {
-  it('assigns outer ivory, wall shadow, and floor ink colors per triangle', () => {
+  it('assigns same-hue light resin colors with subtle AO depth ordering', () => {
     const spec = new D6CubeShape().build(16);
     // 3 non-indexed triangles: outer (+Z=8), wall (+Z=7.6, normal +X), floor (+Z=7.2, normal +Z)
     const positions = new Float32Array([
@@ -105,21 +105,28 @@ describe('buildCavityVertexColors', () => {
     const colors = buildCavityVertexColors(positions, normals, spec);
     expect(colors.length).toBe(positions.length);
 
-    // Triangle 0: outer
-    expect(colors[0]).toBeCloseTo(0.80, 5);
-    expect(colors[1]).toBeCloseTo(0.77, 5);
-    expect(colors[2]).toBeCloseTo(0.71, 5);
-    expect(colors[6]).toBeCloseTo(0.80, 5);
+    // Triangle 0: outer warm light resin
+    expect(colors[0]).toBeCloseTo(0.84, 5);
+    expect(colors[1]).toBeCloseTo(0.81, 5);
+    expect(colors[2]).toBeCloseTo(0.76, 5);
+    expect(colors[6]).toBeCloseTo(0.84, 5);
 
-    // Triangle 1: engraving-wall
-    expect(colors[9]).toBeCloseTo(0.14, 5);
-    expect(colors[10]).toBeCloseTo(0.20, 5);
-    expect(colors[11]).toBeCloseTo(0.29, 5);
+    // Triangle 1: engraving-wall subtle AO tint
+    expect(colors[9]).toBeCloseTo(0.79, 5);
+    expect(colors[10]).toBeCloseTo(0.76, 5);
+    expect(colors[11]).toBeCloseTo(0.71, 5);
 
-    // Triangle 2: engraving-floor
-    expect(colors[18]).toBeCloseTo(0.06, 5);
-    expect(colors[19]).toBeCloseTo(0.09, 5);
-    expect(colors[20]).toBeCloseTo(0.16, 5);
+    // Triangle 2: engraving-floor light warm-stone AO shadow
+    expect(colors[18]).toBeCloseTo(0.67, 5);
+    expect(colors[19]).toBeCloseTo(0.64, 5);
+    expect(colors[20]).toBeCloseTo(0.59, 5);
+
+    // Verify light same-hue AO luminance ordering: outer > wall > floor > 0.55
+    const luma = (idx: number) =>
+      0.2126 * colors[idx]! + 0.7152 * colors[idx + 1]! + 0.0722 * colors[idx + 2]!;
+    expect(luma(0)).toBeGreaterThan(luma(9));
+    expect(luma(9)).toBeGreaterThan(luma(18));
+    expect(luma(18)).toBeGreaterThan(0.55);
   });
 
   it('returns empty Float32Array for empty buffers and validates buffer lengths', () => {
