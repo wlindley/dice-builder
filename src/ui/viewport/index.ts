@@ -1,4 +1,4 @@
-export type { DiceViewportProps } from './types';
+export type { DiceViewportProps, DiePreviewMode } from './types';
 export type { FaceCameraPose } from './cameraMath';
 export {
   computeBoundingRadius,

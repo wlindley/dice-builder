@@ -10,10 +10,13 @@ const CROSSHAIR_RATIO = 0.32;
 const BOUNDARY_WIDTH_MM = 0.18;
 const CIRCLE_WIDTH_MM = 0.14;
 const CROSSHAIR_WIDTH_MM = 0.14;
+const SAFE_MARGIN_WIDTH_MM = 0.13;
 
 const BOUNDARY_COLOR = 0x0066ff;
 const CIRCLE_COLOR = 0xea580c;
 const CROSSHAIR_COLOR = 0x0f766e;
+const SAFE_MARGIN_OK_COLOR = 0x16a34a;
+const SAFE_MARGIN_ERR_COLOR = 0xdc2626;
 
 function pushFacePoint(positions: number[], face: FaceSpec, point2D: Vec2): void {
   const world = face.frame.toWorld(point2D, GUIDE_NORMAL_OFFSET_MM);
@@ -128,7 +131,11 @@ function buildCrosshair(face: FaceSpec): THREE.Mesh {
  * Builds a Three.js Group containing high-contrast flat ribbon Face-Normal guides for `face`,
  * offset `+0.06 mm` along `face.frame.normal` with depth testing disabled to stay crisp.
  */
-export function buildFaceGuideGroup(face: FaceSpec): THREE.Group {
+export function buildFaceGuideGroup(
+  face: FaceSpec,
+  safeMarginPolygon2D?: readonly Vec2[],
+  hasMarginIssue = false,
+): THREE.Group {
   const group = new THREE.Group();
   group.name = `face-guide-${face.faceIndex}`;
   group.add(
@@ -136,6 +143,18 @@ export function buildFaceGuideGroup(face: FaceSpec): THREE.Group {
   );
   group.add(buildInscribedCircle(face));
   group.add(buildCrosshair(face));
+  if (safeMarginPolygon2D && safeMarginPolygon2D.length >= 3) {
+    const color = hasMarginIssue ? SAFE_MARGIN_ERR_COLOR : SAFE_MARGIN_OK_COLOR;
+    group.add(
+      buildClosedRibbonMesh(
+        safeMarginPolygon2D,
+        SAFE_MARGIN_WIDTH_MM,
+        face,
+        color,
+        'safe-margin-guide',
+      ),
+    );
+  }
   return group;
 }
 
