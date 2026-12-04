@@ -13,6 +13,8 @@ export type FontRef =
 export type FaceContent =
   | { readonly kind: 'number' }
   | { readonly kind: 'text'; readonly value: string }
+  | { readonly kind: 'symbol'; readonly symbolId: string }
+  | { readonly kind: 'svg'; readonly assetId: string }
   | { readonly kind: 'blank' };
 
 /** Fin support parameters for resin SLA printing of sharp corners/edges. */
@@ -112,13 +114,11 @@ export interface ProjectAssets {
   readonly fonts: Readonly<Record<string, EmbeddedFontAsset>>;
   readonly svgs: Readonly<Record<string, EmbeddedSvgAsset>>;
 }
-
 /** Human-readable project metadata. */
 export interface ProjectMetadata {
   readonly name: string;
   readonly description: string;
 }
-
 /** Root serializable dice set project document. */
 export interface DiceProject {
   readonly schemaVersion: 1;

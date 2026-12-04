@@ -2,6 +2,7 @@ import {
   type ShapeId,
   type ShapeRegistry,
   type StandardShapeId,
+  type VariantShapeId,
   defaultShapeRegistry,
 } from '../shapes';
 import {
@@ -19,6 +20,20 @@ export const STANDARD_SET_SHAPE_IDS: readonly StandardShapeId[] = Object.freeze(
   'd10-trap',
   'd100-trap',
   'd12-dodeca',
+  'd20-icosa',
+]);
+
+/** Ordered list of the 10-die extended master set (standard 7 + crystal/shard d4 & rhombic d12). */
+export const EXTENDED_SET_SHAPE_IDS: readonly (StandardShapeId | VariantShapeId)[] = Object.freeze([
+  'd4-tetra',
+  'd4-crystal',
+  'd4-shard',
+  'd6-cube',
+  'd8-octa',
+  'd10-trap',
+  'd100-trap',
+  'd12-dodeca',
+  'd12-rhombic',
   'd20-icosa',
 ]);
 
@@ -91,21 +106,45 @@ export function createDieConfig(
   };
 }
 
+function buildSetProject(
+  name: string,
+  description: string,
+  shapeIds: readonly ShapeId[],
+  registry: ShapeRegistry,
+): DiceProject {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    metadata: { name, description },
+    assets: { fonts: {}, svgs: {} },
+    defaults: createDefaultStyleConfig(),
+    dice: shapeIds.map((shapeId) => createDieConfig(shapeId, registry)),
+  };
+}
+
 /** Creates a project containing all 7 standard polyhedral dice. */
 export function createStandardSetProject(
   name = 'Standard 7-Die Set',
   registry: ShapeRegistry = defaultShapeRegistry,
 ): DiceProject {
-  return {
-    schemaVersion: SCHEMA_VERSION,
-    metadata: {
-      name,
-      description: 'Standard 7-piece polyhedral dice set (d4, d6, d8, d10, d%, d12, d20).',
-    },
-    assets: { fonts: {}, svgs: {} },
-    defaults: createDefaultStyleConfig(),
-    dice: STANDARD_SET_SHAPE_IDS.map((shapeId) => createDieConfig(shapeId, registry)),
-  };
+  return buildSetProject(
+    name,
+    'Standard 7-piece polyhedral dice set (d4, d6, d8, d10, d%, d12, d20).',
+    STANDARD_SET_SHAPE_IDS,
+    registry,
+  );
+}
+
+/** Creates a project containing all 10 dice of the Extended Master Set. */
+export function createExtendedMasterSetProject(
+  name = 'Extended Master Set',
+  registry: ShapeRegistry = defaultShapeRegistry,
+): DiceProject {
+  return buildSetProject(
+    name,
+    'Extended 10-piece master dice set (standard 7 plus crystal d4, shard d4, and rhombic d12).',
+    EXTENDED_SET_SHAPE_IDS,
+    registry,
+  );
 }
 
 /** Creates a project containing a single die of the requested shape. */

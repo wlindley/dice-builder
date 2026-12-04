@@ -93,9 +93,11 @@ export function resolveFaceConfig(
   const ov = die.faces[String(faceIndex)];
   const content: FaceContent = ov?.content ?? { kind: 'number' };
   const text = resolveFaceText(content, defaultText);
-  const showIndicator69 =
-    ov?.showIndicator69 ??
-    shouldShowIndicator69(text, resolvedDie.hasSixAndNine, resolvedDie.indicator69);
+  const isTextual = content.kind === 'number' || content.kind === 'text';
+  const showIndicator69 = isTextual
+    ? (ov?.showIndicator69 ??
+      shouldShowIndicator69(text, resolvedDie.hasSixAndNine, resolvedDie.indicator69))
+    : false;
   return {
     faceIndex,
     content,
