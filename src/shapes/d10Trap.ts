@@ -30,12 +30,12 @@ const TRAP_PRESETS: readonly NumberingPreset[] = Object.freeze([
 const D100_PRESETS: readonly NumberingPreset[] = Object.freeze([
   {
     id: 'standard',
-    label: 'Standard (Horizontal)',
-    description: 'Percentile labels aligned horizontally across the kite waist.',
+    label: 'Standard (Vertical)',
+    description: 'Upright percentile labels oriented vertically relative to the kite.',
   },
   {
     id: 'vertical',
-    label: 'Vertical (Long Axis, 90°)',
+    label: 'Rotated (Horizontal)',
     description: 'Percentile labels rotated 90° parallel to the kite long axis.',
   },
 ]);
