@@ -34,12 +34,20 @@ describe('templates', () => {
     expect(style.edgeProfile).toEqual({ kind: 'sharp' });
     expect(style.pointCut).toEqual({ kind: 'none' });
     expect(style.globalScaleFactor).toBe(1.0);
+    expect(style.blankFitMode).toBe('snug');
+    expect(style.blankClearanceMm).toBe(0.2);
     expect(style.blankWallThicknessMm).toBe(1.0);
     expect(style.finSupports).toEqual({
       enabled: false,
       finDepthMm: 2.0,
       finThicknessMm: 0.45,
       tipClearanceMm: 0.5,
+      bottomTipSupport: 'tapered-pin',
+      tipContactDiameterMm: 0.45,
+      tipBaseDiameterMm: 1.6,
+      baseRaftEnabled: false,
+      baseRaftThicknessMm: 0.5,
+      baseRaftMarginMm: 1.2,
     });
     expect(style.printability.minFeatureWidthMm).toBeGreaterThan(0);
     expect(style.printability.minSafeMarginMm).toBeGreaterThan(0);

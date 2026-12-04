@@ -49,10 +49,9 @@ describe('resolveDieConfig', () => {
       applyToD6D8: true,
     });
     expect(resolved.finSupports).toEqual({
-      enabled: true,
-      finDepthMm: 2.0,
-      finThicknessMm: 0.45,
-      tipClearanceMm: 0.5,
+      enabled: true, finDepthMm: 2.0, finThicknessMm: 0.45, tipClearanceMm: 0.5,
+      bottomTipSupport: 'tapered-pin', tipContactDiameterMm: 0.45, tipBaseDiameterMm: 1.6,
+      baseRaftEnabled: false, baseRaftThicknessMm: 0.5, baseRaftMarginMm: 1.2,
     });
   });
 
