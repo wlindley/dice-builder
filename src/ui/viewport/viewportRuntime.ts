@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Vec3 } from '../../math';
 import type { PolyhedronSpec } from '../../shapes';
+import { computeDefaultOrbitPose, resizeCameras } from './cameraFraming';
 import { matchPointToFaceIndex } from './cameraMath';
 import { type CameraTweenState, stepCameraTween } from './cameraTween';
 import { disposeGuideGroup } from './guideMesh';
 import {
   type ViewportSceneRig,
-  computeDefaultOrbitPose,
   createViewportSceneRig,
-  resizeCameras,
+  updateCameraKeyLight,
 } from './sceneBuilder';
 
 const DRAG_THRESHOLD_PX = 5;
@@ -120,6 +120,7 @@ export class ViewportRuntime {
     } else {
       this.controls.update();
     }
+    updateCameraKeyLight(this.rig, this.activeCamera, this.controls.target);
     this.renderer.render(this.rig.scene, this.activeCamera);
   };
 }
