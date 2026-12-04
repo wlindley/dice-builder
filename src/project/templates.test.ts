@@ -18,7 +18,7 @@ describe('templates', () => {
     expect(style.engravingDepthMm).toBe(0.8);
     expect(style.draftAngleDeg).toBe(0);
     expect(style.fontScale).toBe(0.62);
-    expect(style.twoDigitScale).toBe(0.82);
+    expect(style.twoDigitScale).toBe(0.72);
     expect(style.letterSpacingEm).toBe(0);
     expect(style.offsetXMm).toBe(0);
     expect(style.offsetYMm).toBe(0);
@@ -34,7 +34,7 @@ describe('templates', () => {
     expect(style.edgeProfile).toEqual({ kind: 'sharp' });
     expect(style.pointCut).toEqual({ kind: 'none' });
     expect(style.globalScaleFactor).toBe(1.0);
-    expect(style.blankWallThicknessMm).toBe(2.0);
+    expect(style.blankWallThicknessMm).toBe(1.0);
     expect(style.finSupports.enabled).toBe(false);
     expect(style.printability.minFeatureWidthMm).toBeGreaterThan(0);
     expect(style.printability.minSafeMarginMm).toBeGreaterThan(0);

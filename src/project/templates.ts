@@ -44,7 +44,7 @@ export function createDefaultStyleConfig(): StyleConfig {
     engravingDepthMm: 0.8,
     draftAngleDeg: 0,
     fontScale: 0.62,
-    twoDigitScale: 0.82,
+    twoDigitScale: 0.72,
     letterSpacingEm: 0.0,
     offsetXMm: 0.0,
     offsetYMm: 0.0,
@@ -60,7 +60,7 @@ export function createDefaultStyleConfig(): StyleConfig {
     edgeProfile: { kind: 'sharp' },
     pointCut: { kind: 'none' },
     globalScaleFactor: 1.0,
-    blankWallThicknessMm: 2.0,
+    blankWallThicknessMm: 1.0,
     finSupports: {
       enabled: false,
       finDepthMm: 1.0,
