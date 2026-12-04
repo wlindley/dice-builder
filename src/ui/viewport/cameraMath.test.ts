@@ -33,6 +33,7 @@ describe('computeBoundingRadius', () => {
       bounds3D: new BoundingBox3D(new Vec3(-3, -4, 0), new Vec3(3, 4, 0)),
       printOrientation: new D6CubeShape().build(10).printOrientation,
       finEdges: [],
+      allowPointCut: true,
     };
     expect(computeBoundingRadius(spec)).toBeCloseTo(5, 6);
   });

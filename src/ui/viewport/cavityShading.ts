@@ -1,36 +1,43 @@
 import { Plane, Vec3 } from '../../math';
-import type { PointCutConfig, PolyhedronSpec, VertexSpec } from '../../shapes';
+import type { PointCutConfig, PointCutScope, PolyhedronSpec, VertexSpec } from '../../shapes';
 
-export type CavitySurfaceKind = 'outer' | 'engraving-wall' | 'engraving-floor';
+export type CavitySurfaceKind = 'outer' | 'engraving-wall' | 'engraving-floor' | 'support-fin';
 
 const OUTER_PLANE_THRESHOLD_MM = -0.025;
+const SUPPORT_FIN_THRESHOLD_MM = 0.04;
 const FLOOR_NORMAL_DOT_THRESHOLD = 0.72;
 
-// Warm light resin family with subtle AO depth tint so drafted walls vividly show light gradients.
+// Warm light resin family with subtle AO depth tint, plus cool support-blue for sacrificial fins.
 const SURFACE_RGB: Readonly<Record<CavitySurfaceKind, readonly [number, number, number]>> = {
   outer: [0.84, 0.81, 0.76],
   'engraving-wall': [0.70, 0.67, 0.62],
   'engraving-floor': [0.64, 0.61, 0.56],
+  'support-fin': [0.45, 0.74, 0.94],
 };
 
-function shouldTrimVertex(
-  vertex: VertexSpec,
-  pointCut: Extract<PointCutConfig, { kind: 'flat' }>,
-): boolean {
-  if (pointCut.scope === 'acute-tips-only' && !vertex.isAcuteTip) {
-    return false;
-  }
-  return (
-    pointCut.maxApexAngleDeg === undefined ||
-    vertex.minEdgeAngleDeg <= pointCut.maxApexAngleDeg
-  );
+type FlatPointCut = Extract<PointCutConfig, { kind: 'flat' }>;
+
+const SCOPE_PREDICATES: Readonly<
+  Record<PointCutScope, (vertex: VertexSpec, pointCut: FlatPointCut) => boolean>
+> = {
+  all: (vertex, pointCut) =>
+    pointCut.maxApexAngleDeg === undefined || vertex.minEdgeAngleDeg <= pointCut.maxApexAngleDeg,
+  'acute-tips-only': (vertex, pointCut) =>
+    vertex.isAcuteTip &&
+    (pointCut.maxApexAngleDeg === undefined || vertex.minEdgeAngleDeg <= pointCut.maxApexAngleDeg),
+  'by-angle': (vertex, pointCut) => vertex.minEdgeAngleDeg <= (pointCut.maxApexAngleDeg ?? 90),
+  'by-group': (vertex, pointCut) => Boolean(pointCut.groups?.includes(vertex.group)),
+};
+
+function shouldTrimVertex(vertex: VertexSpec, pointCut: FlatPointCut): boolean {
+  return SCOPE_PREDICATES[pointCut.scope](vertex, pointCut);
 }
 
 function activePointCutPlanes(
   spec: PolyhedronSpec,
   pointCut?: PointCutConfig,
 ): readonly Plane[] {
-  if (!pointCut || pointCut.kind === 'none') {
+  if (!pointCut || pointCut.kind === 'none' || !spec.allowPointCut) {
     return [];
   }
   if (!Number.isFinite(pointCut.cutDepthMm) || pointCut.cutDepthMm <= 0) {
@@ -64,6 +71,9 @@ function classifyAgainstPlanes(
       maxSignedDist = dist;
       nearestPlane = plane;
     }
+  }
+  if (maxSignedDist > SUPPORT_FIN_THRESHOLD_MM) {
+    return 'support-fin';
   }
   if (maxSignedDist >= OUTER_PLANE_THRESHOLD_MM) {
     return 'outer';

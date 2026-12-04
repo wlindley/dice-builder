@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vec3 } from '../../math';
 import {
+  D2CoinShape,
   D4TetraShape,
   D6CubeShape,
   D10TrapShape,
@@ -18,24 +19,16 @@ describe('classifyTriangleSurface', () => {
 
   it('classifies recessed parallel engraving bottom as engraving-floor', () => {
     const spec = new D6CubeShape().build(16);
-    expect(classifyTriangleSurface(new Vec3(0, 0, 7.2), new Vec3(0, 0, 1), spec)).toBe(
-      'engraving-floor',
-    );
-    expect(classifyTriangleSurface(new Vec3(0, 0, 7.96), new Vec3(0, 0, -1), spec)).toBe(
-      'engraving-floor',
-    );
+    expect(classifyTriangleSurface(new Vec3(0, 0, 7.2), new Vec3(0, 0, 1), spec)).toBe('engraving-floor');
+    expect(classifyTriangleSurface(new Vec3(0, 0, 7.96), new Vec3(0, 0, -1), spec)).toBe('engraving-floor');
   });
 
   it('classifies vertical and drafted cavity sidewalls as engraving-wall', () => {
     const spec = new D6CubeShape().build(16);
-    expect(classifyTriangleSurface(new Vec3(0.5, 0, 7.6), new Vec3(1, 0, 0), spec)).toBe(
-      'engraving-wall',
-    );
+    expect(classifyTriangleSurface(new Vec3(0.5, 0, 7.6), new Vec3(1, 0, 0), spec)).toBe('engraving-wall');
     // 60 deg from face normal => dot = 0.5 <= 0.72
     const draftedNormal = new Vec3(Math.sqrt(3) / 2, 0, 0.5).normalized();
-    expect(classifyTriangleSurface(new Vec3(0.5, 0, 7.6), draftedNormal, spec)).toBe(
-      'engraving-wall',
-    );
+    expect(classifyTriangleSurface(new Vec3(0.5, 0, 7.6), draftedNormal, spec)).toBe('engraving-wall');
   });
 
   it('classifies flat point-cut facets as outer when pointCut is active', () => {
@@ -62,9 +55,7 @@ describe('classifyTriangleSurface', () => {
 
     const acuteOnly: PointCutConfig = { kind: 'flat', cutDepthMm, scope: 'acute-tips-only' };
     expect(classifyTriangleSurface(acutePoint, acute.outwardNormal, spec, acuteOnly)).toBe('outer');
-    expect(
-      classifyTriangleSurface(nonAcutePoint, nonAcute.outwardNormal, spec, acuteOnly),
-    ).not.toBe('outer');
+    expect(classifyTriangleSurface(nonAcutePoint, nonAcute.outwardNormal, spec, acuteOnly)).not.toBe('outer');
 
     const tightAngle: PointCutConfig = {
       kind: 'flat',
@@ -72,9 +63,37 @@ describe('classifyTriangleSurface', () => {
       scope: 'all',
       maxApexAngleDeg: acute.minEdgeAngleDeg - 1,
     };
-    expect(classifyTriangleSurface(acutePoint, acute.outwardNormal, spec, tightAngle)).not.toBe(
-      'outer',
-    );
+    expect(classifyTriangleSurface(acutePoint, acute.outwardNormal, spec, tightAngle)).not.toBe('outer');
+  });
+
+  it('supports by-angle and by-group scopes and skips cuts when allowPointCut is false', () => {
+    const d10 = new D10TrapShape().build(16);
+    const pole = d10.vertices.find((v) => v.group === 'pole')!;
+    const equator = d10.vertices.find((v) => v.group !== 'pole')!;
+    const cutDepthMm = 1.2;
+    const polePt = pole.position.sub(pole.outwardNormal.scale(cutDepthMm));
+    const eqPt = equator.position.sub(equator.outwardNormal.scale(cutDepthMm));
+
+    const byAngle: PointCutConfig = { kind: 'flat', cutDepthMm, scope: 'by-angle' };
+    expect(classifyTriangleSurface(polePt, pole.outwardNormal, d10, byAngle)).toBe('outer');
+    expect(classifyTriangleSurface(eqPt, equator.outwardNormal, d10, byAngle)).not.toBe('outer');
+
+    const byGroup: PointCutConfig = { kind: 'flat', cutDepthMm, scope: 'by-group', groups: ['pole'] };
+    expect(classifyTriangleSurface(polePt, pole.outwardNormal, d10, byGroup)).toBe('outer');
+    expect(classifyTriangleSurface(eqPt, equator.outwardNormal, d10, byGroup)).not.toBe('outer');
+
+    const coin = new D2CoinShape().build(24);
+    expect(coin.allowPointCut).toBe(false);
+    const rim = coin.vertices[0]!;
+    const rimCutPt = rim.position.sub(rim.outwardNormal.scale(cutDepthMm));
+    const allCut: PointCutConfig = { kind: 'flat', cutDepthMm, scope: 'all' };
+    expect(classifyTriangleSurface(rimCutPt, rim.outwardNormal, coin, allCut)).not.toBe('outer');
+  });
+
+  it('classifies protruding fin triangles strictly outside half-spaces as support-fin', () => {
+    const spec = new D6CubeShape().build(16);
+    expect(classifyTriangleSurface(new Vec3(0, 0, 8.2), new Vec3(0, 0, 1), spec)).toBe('support-fin');
+    expect(classifyTriangleSurface(new Vec3(0, 0, 8.03), new Vec3(0, 0, 1), spec)).toBe('outer');
   });
 
   it('handles degenerate empty halfSpaces and zero normals gracefully', () => {
@@ -127,18 +146,21 @@ describe('buildCavityVertexColors', () => {
     expect(luma(0)).toBeGreaterThan(luma(9));
     expect(luma(9)).toBeGreaterThan(luma(18));
     expect(luma(18)).toBeGreaterThan(0.55);
+
+    const finColors = buildCavityVertexColors(
+      new Float32Array([-1, -1, 8.5, 1, -1, 8.5, 0, 1, 8.5]),
+      new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      spec,
+    );
+    expect(finColors[0]).toBeCloseTo(0.45, 5);
+    expect(finColors[1]).toBeCloseTo(0.74, 5);
+    expect(finColors[2]).toBeCloseTo(0.94, 5);
   });
 
   it('returns empty Float32Array for empty buffers and validates buffer lengths', () => {
     const spec = new D6CubeShape().build(16);
-    expect(buildCavityVertexColors(new Float32Array(0), new Float32Array(0), spec)).toEqual(
-      new Float32Array(0),
-    );
-    expect(() =>
-      buildCavityVertexColors(new Float32Array(9), new Float32Array(6), spec),
-    ).toThrow();
-    expect(() =>
-      buildCavityVertexColors(new Float32Array(6), new Float32Array(6), spec),
-    ).toThrow();
+    expect(buildCavityVertexColors(new Float32Array(0), new Float32Array(0), spec)).toEqual(new Float32Array(0));
+    expect(() => buildCavityVertexColors(new Float32Array(9), new Float32Array(6), spec)).toThrow();
+    expect(() => buildCavityVertexColors(new Float32Array(6), new Float32Array(6), spec)).toThrow();
   });
 });
