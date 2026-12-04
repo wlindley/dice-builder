@@ -49,25 +49,39 @@ function applyOrientation(manifold: Manifold, spec: PolyhedronSpec, orientation:
   }
 }
 
+function orientFinSupports(
+  rawFins: Manifold,
+  spec: PolyhedronSpec,
+  orientation: 'canonical' | 'print',
+): Manifold {
+  if (orientation === 'print') return rawFins;
+  try {
+    return rawFins.transform(spec.printOrientation.inverse().toMat4ColumnMajor() as Mat4);
+  } finally {
+    rawFins.delete();
+  }
+}
+
 function attachFinSupports(
   wasm: ManifoldToplevel,
   orientedBody: Manifold,
   spec: PolyhedronSpec,
   finConfig: FinSupportConfig,
+  orientation: 'canonical' | 'print',
 ): Manifold {
-  let fins: Manifold | null;
+  let fins: Manifold | null = null;
+  let keepBody = false;
   try {
-    fins = buildFinSupports(wasm, spec, finConfig);
-  } catch (err) {
-    orientedBody.delete();
-    throw err;
-  }
-  if (!fins) return orientedBody;
-  try {
+    const rawFins = buildFinSupports(wasm, spec, finConfig);
+    if (!rawFins) {
+      keepBody = true;
+      return orientedBody;
+    }
+    fins = orientFinSupports(rawFins, spec, orientation);
     return wasm.Manifold.union([orientedBody, fins]);
   } finally {
-    orientedBody.delete();
-    fins.delete();
+    fins?.delete();
+    if (!keepBody) orientedBody.delete();
   }
 }
 
@@ -117,9 +131,11 @@ export function buildDieMesh(
   }
 
   const includeFins = options.includeFinSupports === true;
-  const orientation = includeFins ? 'print' : (options.orientation ?? 'canonical');
+  const orientation = options.orientation ?? 'canonical';
   const oriented = applyOrientation(engraved, spec, orientation);
-  const supported = includeFins ? attachFinSupports(wasm, oriented, spec, resolvedDie.finSupports) : oriented;
+  const supported = includeFins
+    ? attachFinSupports(wasm, oriented, spec, resolvedDie.finSupports, orientation)
+    : oriented;
   const finalManifold = orientation === 'print' ? snapToBuildPlate(supported) : supported;
   try {
     const mesh = extractIndexedMesh(finalManifold);

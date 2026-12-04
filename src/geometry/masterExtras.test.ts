@@ -113,24 +113,26 @@ describe('Milestone 3 geometry extras', () => {
     expect(comboBlank.mesh.volumeMm3).toBeLessThan(Math.pow(13, 3));
   });
 
-  it('adds watertight fin supports and snaps print builds to min.z = 0', async () => {
+  it('adds watertight fin supports in both canonical and print orientations', async () => {
     const wasm = await loadManifold();
     for (const shapeId of ['d6-cube', 'd20-icosa'] as const) {
       const project = createSingleDieProject(shapeId);
-      const unsupported = buildDieMesh(wasm, project, shapeId, resolveFont, {
-        quality: 'preview',
-        orientation: 'print',
-      });
-      const supported = buildDieMesh(wasm, project, shapeId, resolveFont, {
-        quality: 'preview',
-        includeFinSupports: true,
-      });
+      const unsupPrint = buildDieMesh(wasm, project, shapeId, resolveFont, { quality: 'preview', orientation: 'print' });
+      const supPrint = buildDieMesh(wasm, project, shapeId, resolveFont, { quality: 'preview', orientation: 'print', includeFinSupports: true });
+      expect(unsupPrint.mesh.bounds.min.z).toBeCloseTo(0, 3);
+      expect(supPrint.validation.isManifold).toBe(true);
+      expect(supPrint.validation.statusCode).toBe(0);
+      expect(supPrint.mesh.volumeMm3).toBeGreaterThan(unsupPrint.mesh.volumeMm3);
+      expect(supPrint.mesh.bounds.min.z).toBeCloseTo(0, 3);
 
-      expect(unsupported.mesh.bounds.min.z).toBeCloseTo(0, 3);
-      expect(supported.validation.isManifold).toBe(true);
-      expect(supported.validation.statusCode).toBe(0);
-      expect(supported.mesh.volumeMm3).toBeGreaterThan(unsupported.mesh.volumeMm3);
-      expect(supported.mesh.bounds.min.z).toBeCloseTo(0, 3);
+      const unsupCanon = buildDieMesh(wasm, project, shapeId, resolveFont, { quality: 'preview', orientation: 'canonical' });
+      const supCanon = buildDieMesh(wasm, project, shapeId, resolveFont, { quality: 'preview', orientation: 'canonical', includeFinSupports: true });
+      const supDefault = buildDieMesh(wasm, project, shapeId, resolveFont, { quality: 'preview', includeFinSupports: true });
+      expect(supCanon.validation.isManifold).toBe(true);
+      expect(supCanon.validation.statusCode).toBe(0);
+      expect(supCanon.mesh.volumeMm3).toBeGreaterThan(unsupCanon.mesh.volumeMm3);
+      expect(supCanon.mesh.volumeMm3).toBeCloseTo(supDefault.mesh.volumeMm3, 3);
+      expect(supCanon.mesh.bounds.min.z).toBeLessThan(0);
     }
 
     const d6Spec = new D6CubeShape().build(16);
@@ -138,9 +140,7 @@ describe('Milestone 3 geometry extras', () => {
     expect(buildFinSupports(wasm, { ...d6Spec, finEdges: [] }, finCfg)).toBeNull();
     expect(buildFinSupports(wasm, d6Spec, { ...finCfg, finDepthMm: 0 })).toBeNull();
     expect(buildFinSupports(wasm, d6Spec, { ...finCfg, finThicknessMm: 0 })).toBeNull();
-    expect(
-      buildFinSupports(wasm, { ...d6Spec, finEdges: [{ start: new Vec3(0, 0, 0), end: new Vec3(0.4, 0, 0) }] }, finCfg),
-    ).toBeNull();
+    expect(buildFinSupports(wasm, { ...d6Spec, finEdges: [{ start: new Vec3(0, 0, 0), end: new Vec3(0.4, 0, 0) }] }, finCfg)).toBeNull();
   });
 
   it('rejects collapsed blankWallThicknessMm and invalid edgeProfile inputs with clear errors', async () => {
