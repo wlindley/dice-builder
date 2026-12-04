@@ -1,10 +1,16 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { DieBuildResult } from '../../geometry';
-import type { BoundingBox3D } from '../../math';
-import type { PointCutConfig } from '../../shapes';
-import { updateDiePreviewMesh } from '../viewport/sceneBuilder';
-import { computePlatterPositions, rotateBoundsPrintToYUp } from './platterLayout';
+import { computeBuildPlateOffsets } from '../../export';
+import type { Vec3 } from '../../math';
+import { computePlatterPositions, mapBuildPlateOffsetToYUp } from './platterLayout';
+import {
+  type PlatterDieEntry,
+  type PlatterDieMesh,
+  isPlatterEntryUnchanged,
+  platterBoundsForEntry,
+  removePlatterMesh,
+  upsertPlatterEntryMeshes,
+} from './platterMeshes';
 import {
   type PlatterSceneRig,
   createPlatterRenderer,
@@ -14,32 +20,25 @@ import {
   raycastPlatterDieId,
 } from './setPlatterScene';
 
-const DRAG_THRESHOLD_PX = 5;
+export type { PlatterDieEntry } from './platterMeshes';
 
-export interface PlatterDieEntry {
-  readonly dieId: string;
-  readonly result: DieBuildResult;
-  readonly pointCut: PointCutConfig;
-  readonly useCavityShading: boolean;
-  readonly showPrintPose: boolean;
-}
+const DRAG_THRESHOLD_PX = 5;
 
 export interface SetPlatterCallbacks {
   readonly onSelectDie: (dieId: string) => void;
   readonly onOpenSingleDie: (dieId: string) => void;
 }
 
-type PlatterDieMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-
-function platterBoundsForEntry(entry: PlatterDieEntry): BoundingBox3D {
-  return entry.showPrintPose ? rotateBoundsPrintToYUp(entry.result.mesh.bounds) : entry.result.mesh.bounds;
-}
-
-function isEntryUnchanged(prev: PlatterDieEntry | undefined, next: PlatterDieEntry): boolean {
-  return (
-    prev !== undefined &&
-    prev.result === next.result && prev.pointCut === next.pointCut &&
-    prev.useCavityShading === next.useCavityShading && prev.showPrintPose === next.showPrintPose
+function computeEntryPositions(ordered: readonly PlatterDieEntry[]): ReadonlyMap<string, Vec3> {
+  if (ordered.length === 0) return new Map();
+  if (ordered[0]!.showPrintPose) {
+    const offsets = computeBuildPlateOffsets(
+      ordered.map((e) => ({ id: e.dieId, bounds: e.result.mesh.bounds })),
+    );
+    return new Map([...offsets].map(([id, offset]) => [id, mapBuildPlateOffsetToYUp(offset)]));
+  }
+  return computePlatterPositions(
+    ordered.map((e) => ({ id: e.dieId, bounds: platterBoundsForEntry(e) })),
   );
 }
 
@@ -50,6 +49,7 @@ export class SetPlatterRuntime {
   private readonly controls: OrbitControls;
   private readonly entries = new Map<string, PlatterDieEntry>();
   private readonly meshes = new Map<string, PlatterDieMesh>();
+  private readonly blankMeshes = new Map<string, PlatterDieMesh>();
   private readonly observer: ResizeObserver;
   private rafId = 0;
   private downPt: { readonly x: number; readonly y: number } | null = null;
@@ -76,9 +76,15 @@ export class SetPlatterRuntime {
 
   public syncPlatter(ordered: readonly PlatterDieEntry[], activeDieId: string, reframe: boolean): void {
     this.pruneRemovedMeshes(ordered);
-    for (const entry of ordered) this.upsertDieMesh(entry);
-    const positions = computePlatterPositions(ordered.map((e) => ({ id: e.dieId, bounds: platterBoundsForEntry(e) })));
-    for (const [id, pos] of positions) this.meshes.get(id)?.position.set(pos.x, pos.y, pos.z);
+    for (const entry of ordered) {
+      if (isPlatterEntryUnchanged(this.entries.get(entry.dieId), entry)) continue;
+      upsertPlatterEntryMeshes(this.rig, this.meshes, this.blankMeshes, entry);
+      this.entries.set(entry.dieId, entry);
+    }
+    for (const [id, pos] of computeEntryPositions(ordered)) {
+      this.meshes.get(id)?.position.set(pos.x, pos.y, pos.z);
+      this.blankMeshes.get(id)?.position.set(pos.x, pos.y, pos.z);
+    }
     this.updateSelectionRing(activeDieId);
     if (reframe) this.framePlatter();
   }
@@ -92,7 +98,9 @@ export class SetPlatterRuntime {
     }
     const bounds = platterBoundsForEntry(entry);
     const radius = Math.hypot(bounds.size.x, bounds.size.z) * 0.5 + 2.4;
-    this.rig.selectionRing.position.set(mesh.position.x + bounds.center.x, 0.04, mesh.position.z + bounds.center.z);
+    this.rig.selectionRing.position.set(
+      mesh.position.x + bounds.center.x, 0.04, mesh.position.z + bounds.center.z,
+    );
     this.rig.selectionRing.scale.set(radius, radius, 1);
     this.rig.selectionRing.visible = true;
   }
@@ -110,7 +118,9 @@ export class SetPlatterRuntime {
     dom.removeEventListener('dblclick', this.handleDoubleClick);
     this.controls.dispose();
     for (const mesh of this.meshes.values()) mesh.geometry.dispose();
+    for (const mesh of this.blankMeshes.values()) mesh.geometry.dispose();
     this.meshes.clear();
+    this.blankMeshes.clear();
     this.entries.clear();
     disposePlatterSceneRig(this.rig);
     this.renderer.dispose();
@@ -119,29 +129,12 @@ export class SetPlatterRuntime {
 
   private pruneRemovedMeshes(ordered: readonly PlatterDieEntry[]): void {
     const keepIds = new Set(ordered.map((e) => e.dieId));
-    for (const [id, mesh] of this.meshes) {
+    for (const id of [...this.meshes.keys()]) {
       if (keepIds.has(id)) continue;
-      this.rig.diceGroup.remove(mesh);
-      mesh.geometry.dispose();
-      this.meshes.delete(id);
+      removePlatterMesh(this.rig.diceGroup, this.meshes, id);
+      removePlatterMesh(this.rig.diceGroup, this.blankMeshes, id);
       this.entries.delete(id);
     }
-  }
-
-  private upsertDieMesh(entry: PlatterDieEntry): void {
-    if (isEntryUnchanged(this.entries.get(entry.dieId), entry)) return;
-    let mesh = this.meshes.get(entry.dieId);
-    if (!mesh) {
-      mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.rig.dieMaterial);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.userData.dieId = entry.dieId;
-      this.meshes.set(entry.dieId, mesh);
-      this.rig.diceGroup.add(mesh);
-    }
-    updateDiePreviewMesh(mesh, entry.result.mesh, entry.result.spec, entry.pointCut, entry.useCavityShading);
-    mesh.rotation.x = entry.showPrintPose ? -Math.PI / 2 : 0;
-    this.entries.set(entry.dieId, entry);
   }
 
   private readonly handlePointerDown = (e: PointerEvent): void => {

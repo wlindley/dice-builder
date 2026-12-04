@@ -1,5 +1,10 @@
 import { BoundingBox3D, Vec3 } from '../../math';
 
+/** Maps a Z-up Combined Build Plate offset `(ox, oy, oz)` into Three.js Y-up under -90° X rotation. */
+export function mapBuildPlateOffsetToYUp(offset: Vec3): Vec3 {
+  return new Vec3(offset.x, offset.z, -offset.y);
+}
+
 /** Transforms a Z-up print-pose bounding box by -90° around X into Three.js Y-up space. */
 export function rotateBoundsPrintToYUp(bounds: BoundingBox3D): BoundingBox3D {
   return new BoundingBox3D(

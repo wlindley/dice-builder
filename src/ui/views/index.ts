@@ -1,6 +1,6 @@
 export { SetPlatterViewport, type SetPlatterViewportProps } from './SetPlatterViewport';
 export { FaceContactSheet, type FaceContactSheetProps } from './FaceContactSheet';
-export { computePlatterPositions, type PlatterLayoutItem } from './platterLayout';
+export { computePlatterPositions, mapBuildPlateOffsetToYUp, type PlatterLayoutItem } from './platterLayout';
 export {
   loadPreviewFontsForDie,
   createPreviewBundledFontLoader,

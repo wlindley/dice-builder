@@ -6,7 +6,7 @@ import type { PlatterDieEntry, SetPlatterRuntime } from './setPlatterRuntime';
 export interface SequentialBuildParams {
   readonly project: DiceProject;
   readonly geometryClient: GeometryClient;
-  readonly runtime: SetPlatterRuntime;
+  readonly runtime: Pick<SetPlatterRuntime, 'syncPlatter'>;
   readonly previewMode: DiePreviewMode;
   readonly showPrintPose: boolean;
   readonly shouldReframe: boolean;
@@ -22,25 +22,40 @@ export async function runSequentialPlatterBuild(params: SequentialBuildParams): 
   const { project, geometryClient, runtime, previewMode, showPrintPose, shouldReframe, isCancelled } = params;
   const total = project.dice.length;
   const built: PlatterDieEntry[] = [];
+  const orientation = showPrintPose ? 'print' : 'canonical';
+  const isXray = previewMode === 'xray';
+
   for (let i = 0; i < total; i++) {
     if (isCancelled()) return;
     const die = project.dice[i]!;
     params.onStep(i + 1);
     try {
       const resolvedDie = resolveDieConfig(project, die.id);
+      const primaryMode = previewMode === 'blank' ? 'blank' : 'master';
       const result = await geometryClient.buildDie(project, die.id, {
         quality: 'preview',
-        mode: previewMode,
-        orientation: showPrintPose ? 'print' : 'canonical',
+        mode: primaryMode,
+        orientation,
         includeFinSupports: resolvedDie.finSupports.enabled,
       });
+      if (isCancelled()) return;
+      const blankResult = isXray
+        ? await geometryClient.buildDie(project, die.id, {
+            quality: 'preview',
+            mode: 'blank',
+            orientation,
+            includeFinSupports: false,
+          })
+        : null;
       if (isCancelled()) return;
       built.push({
         dieId: die.id,
         result,
+        blankResult,
         pointCut: resolvedDie.pointCut,
         useCavityShading: previewMode !== 'blank' && !showPrintPose,
         showPrintPose,
+        isXray,
       });
       runtime.syncPlatter(built, params.getActiveDieId(), shouldReframe && i === total - 1);
     } catch (err: unknown) {

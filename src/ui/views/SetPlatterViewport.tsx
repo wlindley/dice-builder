@@ -37,13 +37,16 @@ const STATUS_PILL_STYLE: CSSProperties = {
 
 function formatStatusText(
   total: number,
+  showPrintPose: boolean,
   buildingIndex: number | null,
   buildError: string | null,
 ): string {
   if (buildError) return `Platter build error: ${buildError}`;
   if (buildingIndex !== null) return `Building set ${buildingIndex}/${total}…`;
   const noun = total === 1 ? 'die' : 'dice';
-  return `${total} ${noun} on platter · Click to select · Double-click to edit`;
+  return showPrintPose
+    ? `${total} ${noun} · Build Plate Pose (matches Combined Build Plate export) · Click to select · Double-click to edit`
+    : `${total} ${noun} on platter · Click to select · Double-click to edit`;
 }
 
 /** Multi-die 3D platter viewport displaying the entire DiceProject set side-by-side. */
@@ -132,7 +135,7 @@ export function SetPlatterViewport(props: SetPlatterViewportProps) {
       </div>
       <div style={OVERLAY_BOTTOM_STYLE}>
         <div style={STATUS_PILL_STYLE} role="status">
-          {formatStatusText(project.dice.length, buildingIndex, buildError)}
+          {formatStatusText(project.dice.length, showPrintPose, buildingIndex, buildError)}
         </div>
       </div>
     </div>

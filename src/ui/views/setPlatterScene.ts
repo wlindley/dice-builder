@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { createBlankXrayMaterial } from '../viewport/sceneBuilder';
 
 const SCENE_BG_COLOR = 0x0f172a;
 
@@ -11,6 +12,7 @@ export interface PlatterSceneRig {
   readonly shadowPlane: THREE.Mesh<THREE.PlaneGeometry, THREE.ShadowMaterial>;
   readonly selectionRing: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   readonly dieMaterial: THREE.MeshStandardMaterial;
+  readonly blankMaterial: THREE.MeshStandardMaterial;
   readonly diceGroup: THREE.Group;
 }
 
@@ -99,10 +101,11 @@ export function createPlatterSceneRig(aspect: number): PlatterSceneRig {
     roughness: 0.42,
     metalness: 0.04,
   });
+  const blankMaterial = createBlankXrayMaterial();
   const diceGroup = new THREE.Group();
   scene.add(diceGroup);
   const camera = new THREE.PerspectiveCamera(38, aspect, 0.1, 1000);
-  return { scene, camera, keyLight, grid, shadowPlane, selectionRing, dieMaterial, diceGroup };
+  return { scene, camera, keyLight, grid, shadowPlane, selectionRing, dieMaterial, blankMaterial, diceGroup };
 }
 
 /** Frames camera, OrbitControls target, and shadow frustum around all dice on the platter. */
@@ -146,6 +149,7 @@ export function raycastPlatterDieId(
 /** Disposes shared scene materials and ground helper resources. */
 export function disposePlatterSceneRig(rig: PlatterSceneRig): void {
   rig.dieMaterial.dispose();
+  rig.blankMaterial.dispose();
   rig.grid.dispose();
   rig.shadowPlane.geometry.dispose();
   rig.shadowPlane.material.dispose();
