@@ -1,8 +1,10 @@
 import type { CSSProperties } from 'react';
+import type { DieAnalysisReport } from '../../analysis';
 import type { DieBuildResult } from '../../geometry';
 
 export interface ViewportBottomBarProps {
   readonly buildResult: DieBuildResult | null;
+  readonly analysisReport?: DieAnalysisReport | null;
   readonly isBuilding: boolean;
   readonly buildError: string | null;
   readonly selectedFaceIndex: number | null;
@@ -63,8 +65,9 @@ function StatusBadge({
 
 function GuideLegend({
   buildResult,
+  analysisReport,
   selectedFaceIndex,
-}: Pick<ViewportBottomBarProps, 'buildResult' | 'selectedFaceIndex'>) {
+}: Pick<ViewportBottomBarProps, 'buildResult' | 'analysisReport' | 'selectedFaceIndex'>) {
   const face =
     selectedFaceIndex !== null
       ? buildResult?.spec.faces.find((f) => f.faceIndex === selectedFaceIndex)
@@ -78,8 +81,15 @@ function GuideLegend({
     );
   }
 
+  const matchingReport =
+    buildResult && analysisReport?.dieId === buildResult.dieId ? analysisReport : null;
+  const faceSummary = matchingReport?.faces.find((f) => f.faceIndex === face.faceIndex);
+  const hasSafeMargin = Boolean(faceSummary && faceSummary.safeMarginPolygon2D.length >= 3);
+  const hasMarginIssue =
+    faceSummary?.issues.some((issue) => issue.code === 'SAFE_MARGIN') ?? false;
+
   return (
-    <div style={{ ...pillBase, display: 'flex', alignItems: 'center', gap: 10 }}>
+    <div style={{ ...pillBase, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
         <span style={swatchStyle('#0066ff')} />
         Face edge
@@ -92,13 +102,20 @@ function GuideLegend({
         <span style={swatchStyle('#0f766e')} />
         Center axes
       </span>
+      {hasSafeMargin && (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <span style={swatchStyle(hasMarginIssue ? '#dc2626' : '#16a34a')} />
+          Safe margin
+        </span>
+      )}
     </div>
   );
 }
 
 /** Bottom HUD row displaying mesh validation stats and optional Face Guides legend. */
 export function ViewportBottomBar(props: ViewportBottomBarProps) {
-  const { buildResult, isBuilding, buildError, selectedFaceIndex, showGuides } = props;
+  const { buildResult, analysisReport, isBuilding, buildError, selectedFaceIndex, showGuides } =
+    props;
   return (
     <div
       style={{
@@ -117,7 +134,11 @@ export function ViewportBottomBar(props: ViewportBottomBarProps) {
     >
       <StatusBadge buildResult={buildResult} isBuilding={isBuilding} buildError={buildError} />
       {showGuides && (
-        <GuideLegend buildResult={buildResult} selectedFaceIndex={selectedFaceIndex} />
+        <GuideLegend
+          buildResult={buildResult}
+          analysisReport={analysisReport}
+          selectedFaceIndex={selectedFaceIndex}
+        />
       )}
     </div>
   );
