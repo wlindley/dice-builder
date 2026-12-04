@@ -1,6 +1,6 @@
 # `src/analysis`
 
-Layer 2 printability and resin-moldability analysis module computing 2D safe-margin boundaries, edge clearances, fragile silicone island checks, minimum stroke widths, and thin-wall warnings without touching `manifold-3d` or UI code.
+Layer 2 printability and resin-moldability analysis module computing 2D safe-margin boundaries, edge clearances, fragile silicone island checks, minimum stroke widths, thin-wall warnings, and insert-blank fit clearances without touching `manifold-3d` or UI code.
 
 ## User / Consumer
 
@@ -15,7 +15,7 @@ Import all public APIs from `./analysis`:
   - `measureFragileIslands(polygons, depthMm, minFeatureWidthMm)` — detects narrow enclosed holes (`'width'`) or tall silicone pillars (`depthMm / diameter > 2.5`, `'aspect'`).
   - `measureMinStrokeWidthMm(polygons)` — estimates minimum stroke width along inward segment normals to opposing edges.
 - **Die Analyzer (`analyzer.ts`)**:
-  - `analyzeDiePrintability(project, dieId, resolveFont, registry?)` — produces `DieAnalysisReport` with per-face summaries and aggregated error/warning counts.
+  - `analyzeDiePrintability(project, dieId, resolveFont, registry?)` — produces `DieAnalysisReport` with per-face summaries, `maxEngravingDepthMm`, `blankClearanceMm`, `BLANK_FIT` checks, and aggregated error/warning counts.
 
 ## Developer / Maintainer
 

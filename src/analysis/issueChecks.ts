@@ -9,6 +9,44 @@ import type { PrintabilityIssue } from './types';
 const SAFE_MARGIN_ERROR_MM = 0.25;
 const THIN_WALL_WARN_MULTIPLIER = 1.25;
 const ISLAND_MAX_ASPECT = 2.5;
+const BLANK_CLEARANCE_WARN_MM = 0.1;
+
+/** Computes blank-to-engraving clearance rounded to 1e-6 mm to avoid IEEE-754 boundary noise. */
+export function computeBlankClearanceMm(blankWallThicknessMm: number, maxEngravingDepthMm: number): number {
+  const rounded = Math.round((blankWallThicknessMm - maxEngravingDepthMm) * 1e6) / 1e6;
+  return rounded === 0 ? 0 : rounded;
+}
+
+/** Evaluates insert-blank wall inset against deepest face engraving to prevent mold collisions. */
+export function checkBlankFit(
+  dieId: string,
+  blankWallThicknessMm: number,
+  maxEngravingDepthMm: number,
+  blankClearanceMm: number,
+): PrintabilityIssue | null {
+  if (maxEngravingDepthMm <= 0) return null;
+  if (blankClearanceMm <= 0) {
+    return {
+      severity: 'error',
+      code: 'BLANK_FIT',
+      dieId,
+      message: `Blank inset (${blankWallThicknessMm.toFixed(2)} mm) <= deepest engraving (${maxEngravingDepthMm.toFixed(2)} mm); blank collides with silicone numbers in the mold`,
+      measuredMm: blankClearanceMm,
+      thresholdMm: BLANK_CLEARANCE_WARN_MM,
+    };
+  }
+  if (blankClearanceMm < BLANK_CLEARANCE_WARN_MM) {
+    return {
+      severity: 'warning',
+      code: 'BLANK_FIT',
+      dieId,
+      message: `Blank clearance past recessed numbers (${blankClearanceMm.toFixed(2)} mm) is very tight (< 0.10 mm)`,
+      measuredMm: blankClearanceMm,
+      thresholdMm: BLANK_CLEARANCE_WARN_MM,
+    };
+  }
+  return null;
+}
 
 /** Evaluates remaining wall thickness against minWallThicknessMm (error) and 1.25x (warning). */
 export function checkThinWall(

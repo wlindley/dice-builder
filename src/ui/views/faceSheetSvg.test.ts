@@ -111,6 +111,8 @@ describe('buildFaceSheetCards', () => {
     const dieId = project.dice[0]!.id;
     const report: DieAnalysisReport = {
       dieId,
+      maxEngravingDepthMm: 0.8,
+      blankClearanceMm: 0.2,
       errorCount: 1,
       warningCount: 1,
       issues: [],

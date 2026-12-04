@@ -5,6 +5,7 @@ import {
   createSingleDieProject,
   updateDie,
   updateFaceOverride,
+  updateProjectDefaults,
 } from '../project';
 import { ParsedFont } from '../vector';
 import { analyzeDiePrintability } from './analyzer';
@@ -28,6 +29,8 @@ describe('analyzeDiePrintability', () => {
     expect(report.errorCount).toBe(0);
     expect(report.warningCount).toBe(0);
     expect(report.issues).toEqual([]);
+    expect(report.maxEngravingDepthMm).toBe(0.8);
+    expect(report.blankClearanceMm).toBe(0.2);
     for (const face of report.faces) {
       expect(face.safeMarginPolygon2D.length).toBe(4);
       expect(face.minEdgeDistanceMm).toBeGreaterThan(0.8);
@@ -110,6 +113,55 @@ describe('analyzeDiePrintability', () => {
     const d4Report = analyzeDiePrintability(d4Project, 'd4-tetra', resolveFont);
     expect(d4Report.faces).toHaveLength(4);
     expect(d4Report.errorCount).toBe(0);
+  });
+
+  it('passes default d100-trap (including 70) and d20-icosa with zero errors and warnings', () => {
+    for (const shapeId of ['d100-trap', 'd20-icosa'] as const) {
+      const report = analyzeDiePrintability(createSingleDieProject(shapeId), shapeId, resolveFont);
+      expect(report.errorCount).toBe(0);
+      expect(report.warningCount).toBe(0);
+      expect(report.issues).toEqual([]);
+    }
+  });
+
+  it('checks BLANK_FIT error/warning and skips check when all faces are blank', () => {
+    const base = createSingleDieProject('d6-cube');
+    const errReport = analyzeDiePrintability(
+      updateProjectDefaults(base, { blankWallThicknessMm: 0.7 }),
+      'd6-cube',
+      resolveFont,
+    );
+    expect(errReport.blankClearanceMm).toBeCloseTo(-0.1, 6);
+    const errIssue = errReport.issues.find((i) => i.code === 'BLANK_FIT');
+    expect(errIssue?.severity).toBe('error');
+    expect(errIssue?.thresholdMm).toBe(0.1);
+
+    const exactZero = analyzeDiePrintability(
+      updateProjectDefaults(base, { blankWallThicknessMm: 0.8 }),
+      'd6-cube',
+      resolveFont,
+    );
+    expect(exactZero.blankClearanceMm).toBe(0);
+    expect(exactZero.issues.some((i) => i.code === 'BLANK_FIT' && i.severity === 'error')).toBe(true);
+
+    const warnReport = analyzeDiePrintability(
+      updateProjectDefaults(base, { blankWallThicknessMm: 0.85 }),
+      'd6-cube',
+      resolveFont,
+    );
+    expect(warnReport.blankClearanceMm).toBeCloseTo(0.05, 6);
+    const warnIssue = warnReport.issues.find((i) => i.code === 'BLANK_FIT');
+    expect(warnIssue?.severity).toBe('warning');
+    expect(warnIssue?.thresholdMm).toBe(0.1);
+
+    let allBlank = updateProjectDefaults(base, { blankWallThicknessMm: 0.5 });
+    for (let f = 0; f < 6; f++) {
+      allBlank = updateFaceOverride(allBlank, 'd6-cube', f, { content: { kind: 'blank' } });
+    }
+    const blankReport = analyzeDiePrintability(allBlank, 'd6-cube', resolveFont);
+    expect(blankReport.maxEngravingDepthMm).toBe(0);
+    expect(blankReport.blankClearanceMm).toBe(0.5);
+    expect(blankReport.issues).toEqual([]);
   });
 
   it('throws when an embedded SVG asset is missing', () => {

@@ -10,7 +10,8 @@ export type IssueCode =
   | 'SAFE_MARGIN'
   | 'THIN_WALL'
   | 'THIN_STROKE'
-  | 'FRAGILE_ISLAND';
+  | 'FRAGILE_ISLAND'
+  | 'BLANK_FIT';
 
 /** Single printability error or warning reported for a die or face. */
 export interface PrintabilityIssue {
@@ -38,6 +39,8 @@ export interface DieAnalysisReport {
   readonly issues: readonly PrintabilityIssue[];
   readonly errorCount: number;
   readonly warningCount: number;
+  readonly maxEngravingDepthMm: number;
+  readonly blankClearanceMm: number;
 }
 
 /** Dependency-injected font lookup resolving FontRef to a ParsedFont. */
