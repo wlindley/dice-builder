@@ -147,8 +147,9 @@ export function analyzeDiePrintability(
   const analyzed = spec.faces.map((face) => analyzeFace(project, resolvedDie, face, memoizedFonts, registry));
   const faces = analyzed.map((a) => a.summary);
   const maxEngravingDepthMm = analyzed.reduce((m, a) => Math.max(m, a.maxDepthMm), 0);
-  const blankClearanceMm = computeBlankClearanceMm(resolvedDie.blankWallThicknessMm, maxEngravingDepthMm);
-  const blankFit = checkBlankFit(dieId, resolvedDie.blankWallThicknessMm, maxEngravingDepthMm, blankClearanceMm);
+  const blankWallMm = resolvedDie.effectiveBlankWallThicknessMm;
+  const blankClearanceMm = computeBlankClearanceMm(blankWallMm, maxEngravingDepthMm);
+  const blankFit = checkBlankFit(dieId, blankWallMm, maxEngravingDepthMm, blankClearanceMm);
   if (blankFit) issues.push(blankFit);
 
   for (const face of faces) issues.push(...face.issues);

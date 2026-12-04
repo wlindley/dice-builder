@@ -125,7 +125,7 @@ describe('analyzeDiePrintability', () => {
   });
 
   it('checks BLANK_FIT error/warning and skips check when all faces are blank', () => {
-    const base = createSingleDieProject('d6-cube');
+    const base = updateProjectDefaults(createSingleDieProject('d6-cube'), { blankFitMode: 'custom' });
     const errReport = analyzeDiePrintability(
       updateProjectDefaults(base, { blankWallThicknessMm: 0.7 }),
       'd6-cube',
