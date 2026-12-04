@@ -38,7 +38,7 @@ export function FaceInspector(props: FaceInspectorProps) {
     );
   }
 
-  const descriptor = getDieFaceDescriptors(project, die.id)[faceIndex];
+  const descriptor = getDieFaceDescriptors(project, die.id).find((f) => f.faceIndex === faceIndex);
   const defaultText = descriptor?.defaultText ?? String(faceIndex + 1);
   const resolved = resolveFaceConfig(project, die.id, faceIndex, defaultText);
   const ov = die.faces[String(faceIndex)];

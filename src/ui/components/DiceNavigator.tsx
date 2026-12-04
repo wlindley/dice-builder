@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { type DiceProject, resolveDieConfig } from '../../project';
 import { type ShapeId, defaultShapeRegistry } from '../../shapes';
-import { getDieFaceDescriptors, stepFaceIndex } from '../faceSummary';
+import { getDieFaceDescriptors, stepOrderedFaceIndex } from '../faceSummary';
 
 export interface DiceNavigatorProps {
   readonly project: DiceProject;
@@ -26,6 +26,7 @@ export function DiceNavigator(props: DiceNavigatorProps) {
   const shapes = defaultShapeRegistry.all;
   const [newShapeId, setNewShapeId] = useState<ShapeId>(shapes[0]?.id ?? 'd20-icosa');
   const faces = getDieFaceDescriptors(project, activeDieId);
+  const orderedFaceIndices = faces.map((f) => f.faceIndex);
   const canRemove = project.dice.length > 1;
 
   return (
@@ -90,7 +91,7 @@ export function DiceNavigator(props: DiceNavigatorProps) {
             type="button"
             className="btn btn-xs"
             disabled={faces.length === 0}
-            onClick={() => onSelectFace(stepFaceIndex(selectedFaceIndex, faces.length, -1))}
+            onClick={() => onSelectFace(stepOrderedFaceIndex(selectedFaceIndex, orderedFaceIndices, -1))}
           >
             ← Prev
           </button>
@@ -98,7 +99,7 @@ export function DiceNavigator(props: DiceNavigatorProps) {
             type="button"
             className="btn btn-xs"
             disabled={faces.length === 0}
-            onClick={() => onSelectFace(stepFaceIndex(selectedFaceIndex, faces.length, 1))}
+            onClick={() => onSelectFace(stepOrderedFaceIndex(selectedFaceIndex, orderedFaceIndices, 1))}
           >
             Next →
           </button>
