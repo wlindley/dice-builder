@@ -142,4 +142,26 @@ describe('buildPolyhedronSpec', () => {
     expect(rotated.equals(new Vec3(0, 0, -1), 1e-6)).toBe(true);
     expect(spec.printOrientation).toBeInstanceOf(Quaternion);
   });
+
+  it('excludes playable: false faces from spec.faces while keeping them in halfSpaces and topology', () => {
+    const verts = cubeVertices(5);
+    const spec = buildPolyhedronSpec({
+      shapeId: 'd6-cube',
+      sizeMm: 10,
+      vertices: verts,
+      faces: [
+        { vertexIndices: [4, 5, 6, 7], defaultValue: '1' },
+        { vertexIndices: [7, 6, 2, 3], playable: false },
+        { vertexIndices: [5, 1, 2, 6], defaultValue: '2' },
+        { vertexIndices: [0, 4, 7, 3], playable: false },
+        { vertexIndices: [0, 1, 5, 4], defaultValue: '3' },
+        { vertexIndices: [3, 2, 1, 0], defaultValue: '4' },
+      ],
+    });
+    expect(spec.halfSpaces).toHaveLength(6);
+    expect(spec.faces).toHaveLength(4);
+    expect(spec.faces.map((f) => f.faceIndex)).toEqual([0, 1, 2, 3]);
+    expect(spec.faces.map((f) => f.slots[0]!.defaultValue)).toEqual(['1', '2', '3', '4']);
+    expect(spec.vertices).toHaveLength(8);
+  });
 });

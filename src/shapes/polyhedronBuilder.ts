@@ -1,17 +1,8 @@
 import {
-  BoundingBox3D,
-  FaceFrame,
-  Plane,
-  Vec2,
-  Vec3,
-  ensureCcw,
-  inscribedRadius2D,
+  BoundingBox3D, FaceFrame, Plane, Vec2, Vec3, ensureCcw, inscribedRadius2D,
 } from '../math';
 import {
-  buildVertexSpecs,
-  collectEdges,
-  computePrintOrientation,
-  extractFinEdges,
+  buildVertexSpecs, collectEdges, computePrintOrientation, extractFinEdges,
 } from './polyhedronTopology';
 import type { FaceSlotSpec, FaceSpec, PolyhedronSpec, ShapeId } from './types';
 import { validateSizeMm } from './validation';
@@ -26,6 +17,7 @@ export interface FaceInput {
   readonly slots?: readonly FaceSlotSpec[];
   readonly hintUp?: Vec3;
   readonly frameOrigin?: Vec3;
+  readonly playable?: boolean;
 }
 
 /** Input descriptor for building a complete PolyhedronSpec. */
@@ -73,12 +65,18 @@ function computeFaceNormal(
   return normal;
 }
 
-function buildFaceData(
+interface ValidatedFace {
+  readonly halfSpace: Plane;
+  readonly origin: Vec3;
+  readonly loopVertices: readonly Vec3[];
+}
+
+function validateFacePlane(
   faceIndex: number,
   face: FaceInput,
   allVertices: readonly Vec3[],
   polyCenter: Vec3,
-): { readonly faceSpec: FaceSpec; readonly halfSpace: Plane } {
+): ValidatedFace {
   if (face.vertexIndices.length < 3) {
     throw new Error(`Face ${faceIndex} must have at least 3 vertices`);
   }
@@ -98,14 +96,21 @@ function buildFaceData(
       throw new Error(`Face ${faceIndex} vertices are not coplanar`);
     }
   }
+  return { halfSpace, origin, loopVertices };
+}
 
+function buildFaceSpec(
+  faceIndex: number,
+  face: FaceInput,
+  validated: ValidatedFace,
+): FaceSpec {
   const frame = FaceFrame.fromNormalAndHintUp(
-    origin,
-    normal,
+    validated.origin,
+    validated.halfSpace.normal,
     face.hintUp ?? DEFAULT_HINT_UP,
   );
   const boundary2D = Object.freeze(
-    ensureCcw(loopVertices.map((v) => frame.toLocal(v))),
+    ensureCcw(validated.loopVertices.map((v) => frame.toLocal(v))),
   );
   const inscribedRadiusMm = inscribedRadius2D(boundary2D, new Vec2(0, 0));
   const slots: readonly FaceSlotSpec[] = Object.freeze(
@@ -119,38 +124,30 @@ function buildFaceData(
       },
     ],
   );
-  return {
-    halfSpace,
-    faceSpec: { faceIndex, frame, boundary2D, inscribedRadiusMm, slots },
-  };
+  return { faceIndex, frame, boundary2D, inscribedRadiusMm, slots };
 }
 
 /** Builds a validated, immutable PolyhedronSpec from exact vertices and outward-CCW faces. */
 export function buildPolyhedronSpec(input: PolyhedronBuildInput): PolyhedronSpec {
   validateSizeMm(input.sizeMm);
   const polyCenter = meanVec3(input.vertices);
-  const builtFaces = input.faces.map((face, i) =>
-    buildFaceData(i, face, input.vertices, polyCenter),
-  );
-  const halfSpaces = Object.freeze(builtFaces.map((f) => f.halfSpace));
-  const faces = Object.freeze(builtFaces.map((f) => f.faceSpec));
+  const validated = input.faces.map((f, i) => validateFacePlane(i, f, input.vertices, polyCenter));
+  const halfSpaces = Object.freeze(validated.map((v) => v.halfSpace));
+  const playableFaces: FaceSpec[] = [];
+  for (let i = 0; i < input.faces.length; i++) {
+    const face = input.faces[i]!;
+    if (face.playable !== false) {
+      playableFaces.push(buildFaceSpec(playableFaces.length, face, validated[i]!));
+    }
+  }
+  const faces = Object.freeze(playableFaces);
   const faceNormals = halfSpaces.map((p) => p.normal);
   const faceLoops = input.faces.map((f) => f.vertexIndices);
 
   const edges = collectEdges(faceLoops);
-  const vertices = Object.freeze(
-    buildVertexSpecs(input.vertices, faceLoops, faceNormals, edges),
-  );
-  const printOrientation = computePrintOrientation(
-    vertices,
-    input.printTipVertexIndex,
-  );
-  const finEdges = extractFinEdges(
-    input.vertices,
-    faceNormals,
-    edges,
-    printOrientation,
-  );
+  const vertices = Object.freeze(buildVertexSpecs(input.vertices, faceLoops, faceNormals, edges));
+  const printOrientation = computePrintOrientation(vertices, input.printTipVertexIndex);
+  const finEdges = extractFinEdges(input.vertices, faceNormals, edges, printOrientation);
 
   return {
     shapeId: input.shapeId,

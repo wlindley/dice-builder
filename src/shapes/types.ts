@@ -17,8 +17,16 @@ export type StandardShapeId =
   | 'd12-dodeca'
   | 'd20-icosa';
 
-/** Extensible die shape identifier supporting future custom/Milestone 2 shapes. */
-export type ShapeId = StandardShapeId | (string & {});
+/** Variant Milestone 2 die shape identifiers. */
+export type VariantShapeId =
+  | 'd4-crystal'
+  | 'd4-shard'
+  | 'd12-rhombic'
+  | 'd2-coin'
+  | 'd3-crystal';
+
+/** Extensible die shape identifier supporting standard, variant, and custom shapes. */
+export type ShapeId = StandardShapeId | VariantShapeId | (string & {});
 
 /** Edge finishing profile for beveling or rounding die edges. */
 export type EdgeProfile =
