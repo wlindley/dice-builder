@@ -36,6 +36,8 @@ export function createViewportSceneRig(aspect: number): ViewportSceneRig {
   });
   const dieMesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
   dieMesh.name = 'die-preview-mesh';
+  dieMesh.castShadow = true;
+  dieMesh.receiveShadow = true;
   scene.add(dieMesh);
 
   const guideSlot = new THREE.Group();
@@ -54,38 +56,56 @@ export function createViewportSceneRig(aspect: number): ViewportSceneRig {
 }
 
 function addStudioLights(scene: THREE.Scene): THREE.DirectionalLight {
-  scene.add(new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.85));
+  scene.add(new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.55));
 
-  const cameraKeyLight = new THREE.DirectionalLight(0xfffaf0, 1.85);
+  const cameraKeyLight = new THREE.DirectionalLight(0xfffaf0, 2.3);
   cameraKeyLight.position.set(28, 36, 32);
+  configureKeyLightShadow(cameraKeyLight);
   scene.add(cameraKeyLight);
   scene.add(cameraKeyLight.target);
 
-  const fill = new THREE.DirectionalLight(0x93c5fd, 0.85);
+  const fill = new THREE.DirectionalLight(0x93c5fd, 0.45);
   fill.position.set(-32, 14, 18);
   scene.add(fill);
 
-  const rim = new THREE.DirectionalLight(0xe2e8f0, 1.05);
+  const rim = new THREE.DirectionalLight(0xe2e8f0, 0.55);
   rim.position.set(-14, -22, -34);
   scene.add(rim);
   return cameraKeyLight;
 }
 
-/** Updates the raking key light relative to `camera` so any inspected face stays brightly lit. */
+function configureKeyLightShadow(light: THREE.DirectionalLight): void {
+  light.castShadow = true;
+  light.shadow.mapSize.set(2048, 2048);
+  light.shadow.bias = -0.0004;
+  light.shadow.normalBias = 0.035;
+  // Tight ±26 mm frustum maximizes texel density across standard dice (~14–25 mm) for crisp cavity shadows.
+  const halfExtent = 26;
+  light.shadow.camera.left = -halfExtent;
+  light.shadow.camera.right = halfExtent;
+  light.shadow.camera.top = halfExtent;
+  light.shadow.camera.bottom = -halfExtent;
+  light.shadow.camera.updateProjectionMatrix();
+}
+
+/** Updates the raking key light relative to `camera` so any inspected face casts crisp cavity shadows. */
 export function updateCameraKeyLight(
   rig: ViewportSceneRig,
   camera: THREE.Camera,
   target: THREE.Vector3,
 ): void {
-  const d = Math.max(camera.position.distanceTo(target), 20);
+  const distance = Math.max(camera.position.distanceTo(target), 20);
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
   const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-  const viewBack = new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion);
-  rig.cameraKeyLight.position
-    .copy(camera.position)
-    .addScaledVector(right, 0.45 * d)
-    .addScaledVector(up, 0.55 * d)
-    .addScaledVector(viewBack, 0.35 * d);
+  const viewDir = new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion);
+  // Crisp raking offset from target casts engraving rim shadows across recessed walls and floor.
+  const offset = new THREE.Vector3()
+    .addScaledVector(right, 0.75)
+    .addScaledVector(up, 0.75)
+    .addScaledVector(viewDir, 0.65)
+    .normalize()
+    .multiplyScalar(distance);
+  rig.cameraKeyLight.position.copy(target).add(offset);
   rig.cameraKeyLight.target.position.copy(target);
 }
 
@@ -102,7 +122,7 @@ function createGroundGrid(): THREE.GridHelper {
 
 /**
  * Converts an indexed Manifold mesh into a non-indexed BufferGeometry with
- * per-triangle flat normals and optional recessed-cavity ink vertex colors.
+ * per-triangle flat normals and optional recessed-cavity AO vertex colors.
  */
 export function buildCrispBufferGeometry(
   mesh: IndexedMesh,
