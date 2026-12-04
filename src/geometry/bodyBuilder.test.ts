@@ -4,10 +4,13 @@ import {
   D10TrapShape,
   D12DodecaShape,
   D20IcosaShape,
+  D2CoinShape,
+  D4ShardShape,
   D4TetraShape,
   D6CubeShape,
   D8OctaShape,
   type DieShape,
+  type PointCutConfig,
   type PolyhedronSpec,
 } from '../shapes';
 import { buildPolyhedronBody } from './bodyBuilder';
@@ -116,41 +119,53 @@ describe('buildPolyhedronBody', () => {
     }
   });
 
-  it('throws on invalid vertices or over-deep pointCut', async () => {
+  it('throws on invalid vertices or over-deep pointCut and supports by-angle / by-group / allowPointCut: false', async () => {
     const wasm = await loadManifold();
     const d4Spec = new D4TetraShape().build(20);
-    const invalidSpec: PolyhedronSpec = {
-      ...d4Spec,
-      vertices: d4Spec.vertices.slice(0, 3),
+    expect(() => buildPolyhedronBody(wasm, { ...d4Spec, vertices: d4Spec.vertices.slice(0, 3) })).toThrow(/at least 4/i);
+    expect(() => buildPolyhedronBody(wasm, d4Spec, { kind: 'flat', cutDepthMm: 0, scope: 'all' })).toThrow(/cutDepthMm/i);
+    expect(() => buildPolyhedronBody(wasm, d4Spec, { kind: 'flat', cutDepthMm: 50, scope: 'all' })).toThrow(/volume|empty|status/i);
+
+    const cutVol = (spec: PolyhedronSpec, pc: PointCutConfig) => {
+      const m = buildPolyhedronBody(wasm, spec, pc);
+      try {
+        expect(m.status()).toBe('NoError');
+        expect(m.genus()).toBe(0);
+        return { vol: m.volume(), bb: m.boundingBox() };
+      } finally {
+        m.delete();
+      }
     };
 
-    expect(() => buildPolyhedronBody(wasm, invalidSpec)).toThrow(/at least 4/i);
-    expect(() =>
-      buildPolyhedronBody(wasm, d4Spec, {
-        kind: 'flat',
-        cutDepthMm: 0,
-        scope: 'all',
-      }),
-    ).toThrow(/cutDepthMm/i);
-    expect(() =>
-      buildPolyhedronBody(wasm, d4Spec, {
-        kind: 'flat',
-        cutDepthMm: 50,
-        scope: 'all',
-      }),
-    ).toThrow(/volume|empty|status/i);
+    // Cube minEdgeAngleDeg is 90: by-angle 80 skips all, by-angle 90 cuts all, by-angle default (undefined) uses 90.
+    expect(cutVol(new D6CubeShape().build(16), { kind: 'flat', cutDepthMm: 1.5, scope: 'by-angle', maxApexAngleDeg: 80 }).vol).toBeCloseTo(4096, 2);
+    expect(cutVol(new D6CubeShape().build(16), { kind: 'flat', cutDepthMm: 1.5, scope: 'by-angle' }).vol).toBeLessThan(4096);
 
-    const d6TightAngle = buildPolyhedronBody(wasm, new D6CubeShape().build(16), {
-      kind: 'flat',
-      cutDepthMm: 1.5,
-      scope: 'all',
-      maxApexAngleDeg: 80,
-    });
-    try {
-      // Cube minEdgeAngleDeg is 90 deg, so maxApexAngleDeg: 80 skips all vertices.
-      expect(d6TightAngle.volume()).toBeCloseTo(4096, 2);
-    } finally {
-      d6TightAngle.delete();
-    }
+    // d2-coin has allowPointCut: false so even scope: 'all' at 3.0mm leaves volume unchanged.
+    const coinSpec = new D2CoinShape().build(24);
+    const coinUncut = cutVol(coinSpec, { kind: 'none' }).vol;
+    expect(cutVol(coinSpec, { kind: 'flat', cutDepthMm: 3.0, scope: 'all' }).vol).toBeCloseTo(coinUncut, 3);
+
+    // d4-shard selective by-group cuts (bottom-tip vs top-tip vs shoulder) and deep 4.0mm cut.
+    const shard = new D4ShardShape().build(16);
+    const shardBase = cutVol(shard, { kind: 'none' });
+    const botCut = cutVol(shard, { kind: 'flat', cutDepthMm: 4.0, scope: 'by-group', groups: ['bottom-tip'] });
+    const topCut = cutVol(shard, { kind: 'flat', cutDepthMm: 4.0, scope: 'by-group', groups: ['top-tip'] });
+    const shCut = cutVol(shard, { kind: 'flat', cutDepthMm: 2.0, scope: 'by-group', groups: ['shoulder'] });
+    expect(botCut.bb.min[2]).toBeCloseTo(shardBase.bb.min[2] + 4.0, 2);
+    expect(botCut.bb.max[2]).toBeCloseTo(shardBase.bb.max[2], 2);
+    expect(topCut.bb.max[2]).toBeCloseTo(shardBase.bb.max[2] - 4.0, 2);
+    expect(topCut.bb.min[2]).toBeCloseTo(shardBase.bb.min[2], 2);
+    expect(shCut.vol).toBeLessThan(shardBase.vol);
+    expect(shCut.bb.min[2]).toBeCloseTo(shardBase.bb.min[2], 2);
+
+    // d10-trap selective by-group cuts (pole vs equator) and deep 4.0mm pole cut.
+    const d10 = new D10TrapShape().build(16);
+    const d10Base = cutVol(d10, { kind: 'none' });
+    const poleCut = cutVol(d10, { kind: 'flat', cutDepthMm: 4.0, scope: 'by-group', groups: ['pole'] });
+    const eqCut = cutVol(d10, { kind: 'flat', cutDepthMm: 1.5, scope: 'by-group', groups: ['equator'] });
+    expect(poleCut.bb.max[2]).toBeCloseTo(d10Base.bb.max[2] - 4.0, 2);
+    expect(eqCut.vol).toBeLessThan(d10Base.vol);
+    expect(eqCut.bb.max[2]).toBeCloseTo(d10Base.bb.max[2], 2);
   });
 });

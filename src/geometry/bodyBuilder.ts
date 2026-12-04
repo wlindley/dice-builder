@@ -1,6 +1,6 @@
 import type { Manifold, ManifoldToplevel, Vec3 as ManifoldVec3 } from 'manifold-3d';
 import type { Vec3 } from '../math';
-import type { EdgeProfile, PointCutConfig, PolyhedronSpec, VertexSpec } from '../shapes';
+import type { EdgeProfile, PointCutConfig, PointCutScope, PolyhedronSpec, VertexSpec } from '../shapes';
 import {
   applyChamferEdges,
   assertValidManifold,
@@ -10,11 +10,22 @@ import {
   extractMeshVertices,
 } from './edgeProfile';
 
-function shouldTrimVertex(vertex: VertexSpec, pointCut: Extract<PointCutConfig, { kind: 'flat' }>): boolean {
-  if (pointCut.scope === 'acute-tips-only' && !vertex.isAcuteTip) {
-    return false;
-  }
-  return pointCut.maxApexAngleDeg === undefined || vertex.minEdgeAngleDeg <= pointCut.maxApexAngleDeg;
+type FlatPointCut = Extract<PointCutConfig, { kind: 'flat' }>;
+
+const SCOPE_PREDICATES: Readonly<
+  Record<PointCutScope, (vertex: VertexSpec, pointCut: FlatPointCut) => boolean>
+> = {
+  all: () => true,
+  'acute-tips-only': (vertex, pointCut) =>
+    vertex.isAcuteTip &&
+    (pointCut.maxApexAngleDeg === undefined || vertex.minEdgeAngleDeg <= pointCut.maxApexAngleDeg),
+  'by-angle': (vertex, pointCut) =>
+    vertex.minEdgeAngleDeg <= (pointCut.maxApexAngleDeg ?? 90),
+  'by-group': (vertex, pointCut) => Boolean(pointCut.groups?.includes(vertex.group)),
+};
+
+function shouldTrimVertex(vertex: VertexSpec, pointCut: FlatPointCut): boolean {
+  return SCOPE_PREDICATES[pointCut.scope](vertex, pointCut);
 }
 
 function maxVertexProjection(verts: readonly Vec3[], normal: Vec3): number {
@@ -101,7 +112,7 @@ export function buildPolyhedronBody(
     throw new Error(`insetMm must be non-negative finite, got ${insetMm}`);
   }
   const body = buildProfiledBody(wasm, spec, edgeProfile, insetMm);
-  if (pointCut.kind === 'none') {
+  if (pointCut.kind === 'none' || !spec.allowPointCut) {
     return body;
   }
   return applyFlatPointCut(body, spec.vertices, pointCut);

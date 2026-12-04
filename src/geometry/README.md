@@ -9,7 +9,7 @@ Import all public APIs from `./geometry`:
 - **WASM Loader (`manifoldLoader.ts`)**:
   - `loadManifold()` — lazily initializes and caches the singleton `ManifoldToplevel` WASM instance.
 - **Body & Edge Builders (`bodyBuilder.ts`, `edgeProfile.ts`)**:
-  - `buildPolyhedronBody(wasm, spec, pointCut?, edgeProfile?, insetMm?)` — builds the convex die body with optional edge profile (`'sharp'`, `'chamfer'`, `'round'`), blank wall inset (`insetMm`), and flat `PointCutConfig`.
+  - `buildPolyhedronBody(wasm, spec, pointCut?, edgeProfile?, insetMm?)` — builds the convex die body with optional edge profile (`'sharp'`, `'chamfer'`, `'round'`), blank wall inset (`insetMm`), and flat `PointCutConfig` (`all`, `acute-tips-only`, `by-angle`, `by-group`; skipped when `spec.allowPointCut === false`).
   - `buildHalfSpaceBody(wasm, halfSpaces, insetMm, boundExtentMm)` — intersects inward-offset half-space planes from a bounding cube.
   - `applyChamferEdges(wasm, body, spec, widthMm, insetMm)` — bevels shared polyhedron edges with flat chamfer planes.
   - `buildRoundedBody(wasm, spec, radiusMm, segments, insetMm)` — computes a Fibonacci-sphere Minkowski hull around an inset core polyhedron while preserving exact outer face-to-face dimensions.

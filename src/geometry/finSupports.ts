@@ -3,9 +3,9 @@ import { type Quaternion, Vec3 } from '../math';
 import type { FinSupportConfig } from '../project';
 import type { EdgeSegment, PolyhedronSpec } from '../shapes';
 
-const EMBED_UP_MM = 0.12;
+const EMBED_UP_MM = 0.15;
 const MIN_FIN_LENGTH_MM = 0.5;
-const MAX_CLEARANCE_FRACTION = 0.3;
+const MAX_CLEARANCE_FRACTION = 0.25;
 
 function toManifoldVec3(v: Vec3): ManifoldVec3 {
   return [v.x, v.y, v.z];

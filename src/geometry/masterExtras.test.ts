@@ -80,11 +80,18 @@ describe('Milestone 3 geometry extras', () => {
       }
     }
     const coinRounded = buildRoundedBody(wasm, new D2CoinShape().build(24), 3.0, 4, 0);
+    const coinHex = buildPolyhedronBody(wasm, new D2CoinShape().build(24, { segments: 6 }));
+    const coinSmooth = buildPolyhedronBody(wasm, new D2CoinShape().build(24, { segments: 64 }));
     try {
       expect(coinRounded.status()).toBe('NoError');
       expect(coinRounded.volume()).toBeGreaterThan(0);
+      expect(coinHex.status()).toBe('NoError');
+      expect(coinSmooth.status()).toBe('NoError');
+      expect(coinSmooth.volume()).toBeGreaterThan(coinHex.volume());
     } finally {
       coinRounded.delete();
+      coinHex.delete();
+      coinSmooth.delete();
     }
   });
 
@@ -136,20 +143,21 @@ describe('Milestone 3 geometry extras', () => {
     }
 
     const d6Spec = new D6CubeShape().build(16);
-    const finCfg = { enabled: true, finDepthMm: 1.0, finThicknessMm: 0.4, tipClearanceMm: 1.5 };
+    const finCfg = { enabled: true, finDepthMm: 2.0, finThicknessMm: 0.45, tipClearanceMm: 0.5 };
     expect(buildFinSupports(wasm, { ...d6Spec, finEdges: [] }, finCfg)).toBeNull();
     expect(buildFinSupports(wasm, d6Spec, { ...finCfg, finDepthMm: 0 })).toBeNull();
     expect(buildFinSupports(wasm, d6Spec, { ...finCfg, finThicknessMm: 0 })).toBeNull();
     expect(buildFinSupports(wasm, { ...d6Spec, finEdges: [{ start: new Vec3(0, 0, 0), end: new Vec3(0.4, 0, 0) }] }, finCfg)).toBeNull();
+    // 1.1mm edge with tipClearanceMm=0.5 caps clearance at 0.25*1.1=0.275 so remaining length 0.55 >= 0.5 builds a fin.
+    const shortFin = buildFinSupports(wasm, { ...d6Spec, finEdges: [{ start: new Vec3(0, 0, 0), end: new Vec3(1.1, 0, 0) }] }, finCfg);
+    expect(shortFin).not.toBeNull();
+    shortFin?.delete();
   });
 
   it('rejects collapsed blankWallThicknessMm and invalid edgeProfile inputs with clear errors', async () => {
     const wasm = await loadManifold();
     const collapsed = updateProjectDefaults(createSingleDieProject('d6-cube'), { blankWallThicknessMm: 10 });
-    expect(() =>
-      buildDieMesh(wasm, collapsed, 'd6-cube', resolveFont, { quality: 'preview', mode: 'blank' }),
-    ).toThrow(/collapse|volume|inset/i);
-
+    expect(() => buildDieMesh(wasm, collapsed, 'd6-cube', resolveFont, { quality: 'preview', mode: 'blank' })).toThrow(/collapse|volume|inset/i);
     const d6Spec = new D6CubeShape().build(16);
     expect(() => buildHalfSpaceBody(wasm, d6Spec.halfSpaces, -1, 10)).toThrow(/inset/i);
     expect(() => buildHalfSpaceBody(wasm, d6Spec.halfSpaces.slice(0, 3), 0, 10)).toThrow(/at least 4/i);
@@ -158,11 +166,7 @@ describe('Milestone 3 geometry extras', () => {
 
     const sharp = buildPolyhedronBody(wasm, d6Spec);
     const untouched = applyChamferEdges(wasm, sharp, d6Spec, 0, 0);
-    try {
-      expect(untouched.volume()).toBeCloseTo(4096, 2);
-    } finally {
-      untouched.delete();
-    }
+    try { expect(untouched.volume()).toBeCloseTo(4096, 2); } finally { untouched.delete(); }
     expect(new D12RhombicShape().defaultSizeMm).toBe(18);
     expect(new D20IcosaShape().defaultSizeMm).toBe(20);
   });
