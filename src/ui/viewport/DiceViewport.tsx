@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { computeDefaultOrbitPose, syncCameraForModeSwitch } from './cameraFraming';
-import { computeBoundingRadius, computeFaceNormalPose } from './cameraMath';
+import { type FaceCameraPose, computeBoundingRadius, computeFaceNormalPose } from './cameraMath';
 import { createCameraTween } from './cameraTween';
 import { buildFaceGuideGroup, disposeGuideGroup } from './guideMesh';
 import { updateDiePreviewMesh } from './sceneBuilder';
@@ -9,10 +9,21 @@ import type { DiceViewportProps } from './types';
 import { ViewportHud } from './ViewportHud';
 import { ViewportRuntime } from './viewportRuntime';
 
+function tweenToPose(runtime: ViewportRuntime, pose: FaceCameraPose): void {
+  runtime.tween = createCameraTween(
+    runtime.activeCamera,
+    runtime.controls,
+    runtime.rig.orthoCamera,
+    pose,
+    performance.now(),
+  );
+}
+
 /** Interactive 3D WebGL viewport with face-normal snapping, preview toggles, and alignment guides. */
 export function DiceViewport(props: DiceViewportProps) {
   const {
     buildResult,
+    projectRevision,
     pointCut,
     analysisReport,
     previewMode = 'master',
@@ -38,6 +49,10 @@ export function DiceViewport(props: DiceViewportProps) {
 
   const dieId = buildResult?.dieId ?? null;
   const shapeId = buildResult?.spec.shapeId ?? null;
+
+  useEffect(() => {
+    hasFramedRef.current = false;
+  }, [projectRevision]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -71,18 +86,13 @@ export function DiceViewport(props: DiceViewportProps) {
       pointCut,
       useCavityShading,
     );
-    runtime.rig.grid.position.y = buildResult.mesh.bounds.min.y - 1.5;
+    // Rotate Z-up slicer print mesh by -90 deg X into Three.js Y-up so vertex/fins rest on y = 0.
+    runtime.rig.dieMesh.rotation.x = showPrintPose ? -Math.PI / 2 : 0;
+    runtime.rig.grid.position.y = showPrintPose ? -0.05 : buildResult.mesh.bounds.min.y - 1.5;
 
     if (!hasFramedRef.current && latestRef.current.selectedFaceIndex === null) {
       hasFramedRef.current = true;
-      const pose = computeDefaultOrbitPose(computeBoundingRadius(buildResult.spec));
-      runtime.tween = createCameraTween(
-        runtime.activeCamera,
-        runtime.controls,
-        runtime.rig.orthoCamera,
-        pose,
-        performance.now(),
-      );
+      tweenToPose(runtime, computeDefaultOrbitPose(computeBoundingRadius(buildResult.spec)));
     }
   }, [buildResult, pointCut, previewMode, showPrintPose]);
 
@@ -108,14 +118,7 @@ export function DiceViewport(props: DiceViewportProps) {
     }
     const face = currentBuild.spec.faces.find((f) => f.faceIndex === selectedFaceIndex);
     if (!face) return;
-    const pose = computeFaceNormalPose(face, computeBoundingRadius(currentBuild.spec));
-    runtime.tween = createCameraTween(
-      runtime.activeCamera,
-      runtime.controls,
-      runtime.rig.orthoCamera,
-      pose,
-      performance.now(),
-    );
+    tweenToPose(runtime, computeFaceNormalPose(face, computeBoundingRadius(currentBuild.spec)));
   }, [selectedFaceIndex, dieId, shapeId]);
 
   useEffect(() => {
@@ -139,14 +142,7 @@ export function DiceViewport(props: DiceViewportProps) {
     const runtime = runtimeRef.current;
     if (!runtime) return;
     const radius = buildResult ? computeBoundingRadius(buildResult.spec) : 14;
-    const pose = computeDefaultOrbitPose(radius);
-    runtime.tween = createCameraTween(
-      runtime.activeCamera,
-      runtime.controls,
-      runtime.rig.orthoCamera,
-      pose,
-      performance.now(),
-    );
+    tweenToPose(runtime, computeDefaultOrbitPose(radius));
   }, [buildResult, onSelectFace]);
 
   return (

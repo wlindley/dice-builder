@@ -102,6 +102,7 @@ export function PreviewModeSegmentedControl({
       <button
         type="button"
         aria-pressed={previewMode === 'master'}
+        title="Preview numbered master die"
         style={segmentButtonStyle(previewMode === 'master')}
         onClick={() => onSetPreviewMode('master')}
       >
@@ -110,10 +111,11 @@ export function PreviewModeSegmentedControl({
       <button
         type="button"
         aria-pressed={previewMode === 'blank'}
+        title="Preview unnumbered inner insert blank"
         style={segmentButtonStyle(previewMode === 'blank')}
         onClick={() => onSetPreviewMode('blank')}
       >
-        Blank
+        Insert Blank
       </button>
     </div>
   );

@@ -6,14 +6,14 @@ Interactive 3D WebGL viewport & Face-Normal Inspector for Dice Builder.
 
 Import all public symbols from `./ui/viewport`:
 
-- **`DiceViewport`**: React component accepting `DiceViewportProps` (`buildResult`, `pointCut`, `analysisReport`, `previewMode`, `onSetPreviewMode`, `showPrintPose`, `onTogglePrintPose`, `isBuilding`, `buildError`, `selectedFaceIndex`, `selectedFaceLabel`, `onSelectFace`, `orthographic`, `onSetOrthographic`, `showGuides`, `onToggleGuides`).
+- **`DiceViewport`**: React component accepting `DiceViewportProps` (`buildResult`, `projectRevision`, `pointCut`, `analysisReport`, `previewMode`, `onSetPreviewMode`, `showPrintPose`, `onTogglePrintPose`, `isBuilding`, `buildError`, `selectedFaceIndex`, `selectedFaceLabel`, `onSelectFace`, `orthographic`, `onSetOrthographic`, `showGuides`, `onToggleGuides`).
 - **Pure Camera & Picking Math (`cameraMath.ts`)**:
   - `computeFaceNormalPose(face, dieRadiusMm, distanceFactor?)` — computes a right-handed camera pose along `face.frame.normal` with `up = face.frame.vAxis`.
   - `matchPointToFaceIndex(spec, worldPoint, worldNormal?)` — maps a 3D surface hit point (and optional normal) to its `FaceSpec.faceIndex`.
   - `computeBoundingRadius(spec)` — computes the bounding sphere radius around `spec.bounds3D.center`.
 - **Recessed-Cavity AO Shading (`cavityShading.ts`)**:
-  - `classifyTriangleSurface(centroid, normal, spec, pointCut?)` — classifies a triangle as `'outer'`, `'engraving-wall'`, or `'engraving-floor'`.
-  - `buildCavityVertexColors(positions, normals, spec, pointCut?)` — produces warm light resin linear-RGB vertex colors with subtle AO depth tinting across outer faces, drafted walls, and floors.
+  - `classifyTriangleSurface(centroid, normal, spec, pointCut?)` — classifies a triangle as `'outer'`, `'engraving-wall'`, `'engraving-floor'`, or `'support-fin'` (protruding `> 0.04 mm` outside outer half-spaces).
+  - `buildCavityVertexColors(positions, normals, spec, pointCut?)` — produces warm light resin linear-RGB vertex colors with subtle AO depth tinting across outer faces, drafted walls, floors, and cool support-blue (`[0.45, 0.74, 0.94]`) for sacrificial fins.
 - **Guide Geometry (`guideMesh.ts`)**:
   - `buildFaceGuideGroup(face, safeMarginPolygon2D?, hasMarginIssue?)` / `disposeGuideGroup(group)` — builds and disposes face boundary, inscribed-circle, crosshair, and optional safe-margin (`#16a34a` / `#dc2626`) flat 3D ribbon strip meshes offset `+0.06 mm` along `face.frame.normal` with `depthTest: false` and `renderOrder = 10`.
 

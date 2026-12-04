@@ -8,6 +8,7 @@ export type DiePreviewMode = 'master' | 'blank';
 /** Props for the interactive 3D viewport and face-normal inspector. */
 export interface DiceViewportProps {
   readonly buildResult: DieBuildResult | null;
+  readonly projectRevision?: number;
   readonly pointCut?: PointCutConfig;
   readonly analysisReport?: DieAnalysisReport | null;
   readonly previewMode?: DiePreviewMode;
