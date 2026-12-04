@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { BoundingBox3D, Vec3 } from '../../math';
-import { computePlatterPositions, type PlatterLayoutItem } from './platterLayout';
+import {
+  computePlatterPositions,
+  type PlatterLayoutItem,
+  rotateBoundsPrintToYUp,
+} from './platterLayout';
 
 function symmetricBox(width: number, height: number, depth: number): BoundingBox3D {
   return new BoundingBox3D(
@@ -118,5 +122,25 @@ describe('computePlatterPositions', () => {
     expect(() => computePlatterPositions([{ id: 'a', bounds: box }], Number.NaN)).toThrow();
     expect(() => computePlatterPositions([{ id: 'a', bounds: box }], 8, 0)).toThrow();
     expect(() => computePlatterPositions([{ id: 'a', bounds: box }], 8, 2.5)).toThrow();
+  });
+});
+
+describe('rotateBoundsPrintToYUp', () => {
+  it('rotates Z-up print bounds by -90 deg around X so min.z = 0 maps to min.y = 0', () => {
+    // Z-up mesh resting at z = 0..24 with asymmetric Y = -6..10
+    const zUp = new BoundingBox3D(new Vec3(-8, -6, 0), new Vec3(8, 10, 24));
+    const yUp = rotateBoundsPrintToYUp(zUp);
+
+    expect(yUp.min.x).toBe(-8);
+    expect(yUp.max.x).toBe(8);
+    expect(yUp.min.y).toBe(0);
+    expect(yUp.max.y).toBe(24);
+    expect(yUp.min.z).toBe(-10);
+    expect(yUp.max.z).toBe(6);
+
+    const pos = computePlatterPositions([{ id: 'd20', bounds: yUp }]).get('d20')!;
+    expect(pos.y).toBe(0);
+    expect(worldBox(yUp, pos).min.y).toBe(0);
+    expect(worldBox(yUp, pos).center.z).toBeCloseTo(0, 6);
   });
 });

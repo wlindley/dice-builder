@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { DieBuildResult } from '../../geometry';
+import type { BoundingBox3D } from '../../math';
 import type { PointCutConfig } from '../../shapes';
-import { buildCrispBufferGeometry } from '../viewport/sceneBuilder';
-import { computePlatterPositions } from './platterLayout';
+import { updateDiePreviewMesh } from '../viewport/sceneBuilder';
+import { computePlatterPositions, rotateBoundsPrintToYUp } from './platterLayout';
 import {
   type PlatterSceneRig,
   createPlatterRenderer,
@@ -19,11 +20,27 @@ export interface PlatterDieEntry {
   readonly dieId: string;
   readonly result: DieBuildResult;
   readonly pointCut: PointCutConfig;
+  readonly useCavityShading: boolean;
+  readonly showPrintPose: boolean;
 }
 
 export interface SetPlatterCallbacks {
   readonly onSelectDie: (dieId: string) => void;
   readonly onOpenSingleDie: (dieId: string) => void;
+}
+
+type PlatterDieMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+
+function platterBoundsForEntry(entry: PlatterDieEntry): BoundingBox3D {
+  return entry.showPrintPose ? rotateBoundsPrintToYUp(entry.result.mesh.bounds) : entry.result.mesh.bounds;
+}
+
+function isEntryUnchanged(prev: PlatterDieEntry | undefined, next: PlatterDieEntry): boolean {
+  return (
+    prev !== undefined &&
+    prev.result === next.result && prev.pointCut === next.pointCut &&
+    prev.useCavityShading === next.useCavityShading && prev.showPrintPose === next.showPrintPose
+  );
 }
 
 /** Three.js runtime controller rendering all dice on a shared y = 0 platter plane. */
@@ -32,7 +49,7 @@ export class SetPlatterRuntime {
   private readonly rig: PlatterSceneRig;
   private readonly controls: OrbitControls;
   private readonly entries = new Map<string, PlatterDieEntry>();
-  private readonly meshes = new Map<string, THREE.Mesh>();
+  private readonly meshes = new Map<string, PlatterDieMesh>();
   private readonly observer: ResizeObserver;
   private rafId = 0;
   private downPt: { readonly x: number; readonly y: number } | null = null;
@@ -60,9 +77,7 @@ export class SetPlatterRuntime {
   public syncPlatter(ordered: readonly PlatterDieEntry[], activeDieId: string, reframe: boolean): void {
     this.pruneRemovedMeshes(ordered);
     for (const entry of ordered) this.upsertDieMesh(entry);
-    const positions = computePlatterPositions(
-      ordered.map((e) => ({ id: e.dieId, bounds: e.result.mesh.bounds })),
-    );
+    const positions = computePlatterPositions(ordered.map((e) => ({ id: e.dieId, bounds: platterBoundsForEntry(e) })));
     for (const [id, pos] of positions) this.meshes.get(id)?.position.set(pos.x, pos.y, pos.z);
     this.updateSelectionRing(activeDieId);
     if (reframe) this.framePlatter();
@@ -75,7 +90,7 @@ export class SetPlatterRuntime {
       this.rig.selectionRing.visible = false;
       return;
     }
-    const bounds = entry.result.mesh.bounds;
+    const bounds = platterBoundsForEntry(entry);
     const radius = Math.hypot(bounds.size.x, bounds.size.z) * 0.5 + 2.4;
     this.rig.selectionRing.position.set(mesh.position.x + bounds.center.x, 0.04, mesh.position.z + bounds.center.z);
     this.rig.selectionRing.scale.set(radius, radius, 1);
@@ -105,31 +120,27 @@ export class SetPlatterRuntime {
   private pruneRemovedMeshes(ordered: readonly PlatterDieEntry[]): void {
     const keepIds = new Set(ordered.map((e) => e.dieId));
     for (const [id, mesh] of this.meshes) {
-      if (!keepIds.has(id)) {
-        this.rig.diceGroup.remove(mesh);
-        mesh.geometry.dispose();
-        this.meshes.delete(id);
-        this.entries.delete(id);
-      }
+      if (keepIds.has(id)) continue;
+      this.rig.diceGroup.remove(mesh);
+      mesh.geometry.dispose();
+      this.meshes.delete(id);
+      this.entries.delete(id);
     }
   }
 
   private upsertDieMesh(entry: PlatterDieEntry): void {
-    const prev = this.entries.get(entry.dieId);
-    if (prev && prev.result === entry.result && prev.pointCut === entry.pointCut) return;
+    if (isEntryUnchanged(this.entries.get(entry.dieId), entry)) return;
     let mesh = this.meshes.get(entry.dieId);
-    const geom = buildCrispBufferGeometry(entry.result.mesh, entry.result.spec, entry.pointCut);
-    if (mesh) {
-      mesh.geometry.dispose();
-      mesh.geometry = geom;
-    } else {
-      mesh = new THREE.Mesh(geom, this.rig.dieMaterial);
+    if (!mesh) {
+      mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.rig.dieMaterial);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.userData.dieId = entry.dieId;
       this.meshes.set(entry.dieId, mesh);
       this.rig.diceGroup.add(mesh);
     }
+    updateDiePreviewMesh(mesh, entry.result.mesh, entry.result.spec, entry.pointCut, entry.useCavityShading);
+    mesh.rotation.x = entry.showPrintPose ? -Math.PI / 2 : 0;
     this.entries.set(entry.dieId, entry);
   }
 

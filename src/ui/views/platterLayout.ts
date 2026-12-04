@@ -1,4 +1,12 @@
-import { type BoundingBox3D, Vec3 } from '../../math';
+import { BoundingBox3D, Vec3 } from '../../math';
+
+/** Transforms a Z-up print-pose bounding box by -90° around X into Three.js Y-up space. */
+export function rotateBoundsPrintToYUp(bounds: BoundingBox3D): BoundingBox3D {
+  return new BoundingBox3D(
+    new Vec3(bounds.min.x, bounds.min.z, -bounds.max.y),
+    new Vec3(bounds.max.x, bounds.max.z, -bounds.min.y),
+  );
+}
 
 export interface PlatterLayoutItem {
   readonly id: string;

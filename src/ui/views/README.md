@@ -13,9 +13,9 @@ Provides the Milestone 2 multi-die and multi-face workspace views:
 
 ### Module Architecture
 
-- `platterLayout.ts`: Pure math layout engine independent of Three.js/DOM (`platterLayout.test.ts` covers single die, 7-die 2-row centering, asymmetric bounds, non-overlapping XZ invariants, and validation).
-- `setPlatterScene.ts` & `setPlatterRuntime.ts`: Three.js scene rig (`PCFSoftShadowMap`, studio lighting, 1 mm `GridHelper`, shadow catcher, cyan `RingGeometry` marker) and imperative `OrbitControls`/raycast/resize lifecycle.
-- `SetPlatterViewport.tsx`: Thin React wrapper driving sequential `geometryClient.buildDie(..., { quality: 'preview', orientation: 'canonical' })` builds with cancellation tokens on `project` changes.
+- `platterLayout.ts`: Pure math layout engine independent of Three.js/DOM (`platterLayout.test.ts` covers single die, 7-die 2-row centering, asymmetric bounds, non-overlapping XZ invariants, `rotateBoundsPrintToYUp`, and validation).
+- `setPlatterScene.ts` & `setPlatterRuntime.ts`: Three.js scene rig (`PCFSoftShadowMap`, studio lighting, 1 mm `GridHelper`, shadow catcher, cyan `RingGeometry` marker) and imperative `OrbitControls`/raycast/resize lifecycle, rotating Z-up `showPrintPose` meshes `-90°` around X so vertex/fins rest on `y = 0`.
+- `SetPlatterViewport.tsx`: Thin React wrapper driving sequential `geometryClient.buildDie(..., { quality: 'preview', mode, orientation, includeFinSupports })` builds with cancellation tokens, clearing stale meshes immediately on `projectRevision` changes, and exposing `Reset View`, `Master | Insert Blank`, and `Print Pose` HUD controls.
 - `previewFontLoader.ts`: Reuses a module-level `FontCache` to resolve both bundled fonts (`import.meta.env.BASE_URL`) and base64-embedded project fonts.
 - `faceSheetSvg.ts`: Pure SVG geometry/artwork serializer (`faceSheetSvg.test.ts`). Negates Y translation and rotation angle when converting Y-up `FaceFrame` slot transforms into Y-down SVG coordinates (`translate(tx, -ty) rotate(-deg)`).
 - `FaceContactSheet.tsx`: Memoizes `buildFaceSheetCards` and refreshes async font resolution cleanly on `project`/`activeDieId` changes.
