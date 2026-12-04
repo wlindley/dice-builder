@@ -1,11 +1,7 @@
-import {
-  type DieConfig,
-  type DiePatch,
-  type DiceProject,
-  resolveDieConfig,
-} from '../../project';
+import { type DieConfig, type DiePatch, type DiceProject, resolveDieConfig } from '../../project';
 import { type PointCutConfig, defaultShapeRegistry } from '../../shapes';
 import type { IndicatorStyle } from '../../vector';
+import { DiePositionControls } from './DiePositionControls';
 import { FontSelectField, SelectField, SliderField } from './FieldControls';
 
 export interface DieInspectorProps {
@@ -127,6 +123,7 @@ export function DieInspector({ project, die, onUpdateDie }: DieInspectorProps) {
         override={{ isOverridden: ov.fontScale !== undefined, onReset: () => onUpdateDie({ styleOverrides: { fontScale: undefined } }) }}
         onChange={(fontScale) => onUpdateDie({ styleOverrides: { fontScale } }, `die:${die.id}:scale`)}
       />
+      <DiePositionControls dieId={die.id} resolved={resolved} overrides={ov} onUpdateDie={onUpdateDie} />
       <SelectField
         id="die-ind-style"
         label="6/9 Indicator Style"
