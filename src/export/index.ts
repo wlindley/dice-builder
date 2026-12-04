@@ -12,5 +12,5 @@ export {
   sanitizeFilename,
   buildSetZipArchive,
 } from './zipBuilder';
-export type { BuildPlateOptions } from './buildPlate';
-export { arrangeBuildPlateMesh } from './buildPlate';
+export type { BuildPlateItem, BuildPlateOptions } from './buildPlate';
+export { arrangeBuildPlateMesh, computeBuildPlateOffsets } from './buildPlate';

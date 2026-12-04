@@ -36,6 +36,8 @@ export default defineConfig({
         // Precache app shell, manifold-3d WASM, and bundled fonts for full offline use.
         globPatterns: ['**/*.{js,css,html,wasm,ttf,svg,png,ico,webmanifest}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        clientsClaim: true,
+        skipWaiting: true,
       },
     }),
   ],

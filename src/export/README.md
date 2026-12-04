@@ -16,8 +16,9 @@ Import all public APIs from `./export`:
   - `sanitizeFilename(raw)` — lowercase ASCII-safe slug preserving `_`, `-`, and single `.`.
   - `buildSetZipArchive(entries, exporter)` — rejects non-manifold entries (when `validation` is provided) and synchronously builds a `.zip` archive via `fflate`.
 - **Combined Build-Plate (`buildPlate.ts`)**:
-  - `BuildPlateOptions` (`gapMm = 4`, `maxPerRow = 5`).
-  - `arrangeBuildPlateMesh(entries, options)` — validates entries, packs dice into centered XY rows resting flat on `z = 0`, and returns one merged `IndexedMesh` ready for STL/OBJ export.
+  - `BuildPlateOptions` (`gapMm = 4`, `maxPerRow = 5`), `BuildPlateItem`.
+  - `computeBuildPlateOffsets(items, options)` — computes per-item XY row-packed translation offsets resting flat on `z = 0` for shared 3D platter preview and export layout.
+  - `arrangeBuildPlateMesh(entries, options)` — validates entries, delegates layout to `computeBuildPlateOffsets`, and merges into one `IndexedMesh` ready for STL/OBJ export.
 
 ## Developer / Maintainer
 

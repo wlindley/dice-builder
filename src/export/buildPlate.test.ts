@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { IndexedMesh, MeshValidationReport } from '../geometry';
 import { BoundingBox3D, Vec3 } from '../math';
-import { arrangeBuildPlateMesh, BinaryStlExporter, ObjExporter } from './index';
+import {
+  arrangeBuildPlateMesh,
+  BinaryStlExporter,
+  computeBuildPlateOffsets,
+  ObjExporter,
+} from './index';
 import type { NamedMeshEntry } from './index';
 
 function makeBoxMesh(min: Vec3, max: Vec3): IndexedMesh {
@@ -35,38 +40,31 @@ function sliceBounds(positions: Float32Array, startVert: number, vertCount: numb
 const VALID_REPORT: MeshValidationReport = {
   isManifold: true, statusCode: 0, triangleCount: 12, volumeMm3: 1, errors: [],
 };
-
 const INVALID_REPORT: MeshValidationReport = {
   isManifold: false, statusCode: 2, triangleCount: 12, volumeMm3: 0,
   errors: ['Manifold status error: NotManifold'],
 };
 
-describe('arrangeBuildPlateMesh', () => {
-  it('centers a single off-origin die in XY and rests it flat at z = 0', () => {
+describe('computeBuildPlateOffsets & arrangeBuildPlateMesh', () => {
+  it('centers a single off-origin die in XY, rests flat at z = 0, and exposes exact offsets', () => {
     const mesh = makeBoxMesh(new Vec3(10, 20, -5), new Vec3(14, 26, 3));
     const entry: NamedMeshEntry = { fileName: 'd6', objectName: 'd6', mesh, validation: VALID_REPORT };
 
-    const plate = arrangeBuildPlateMesh([entry]);
+    const offsets = computeBuildPlateOffsets([{ id: 'd6', bounds: mesh.bounds }]);
+    expect(offsets.get('d6')).toEqual(new Vec3(-12, -23, 5));
+    expect(computeBuildPlateOffsets([])).toEqual(new Map());
 
+    const plate = arrangeBuildPlateMesh([entry]);
     expect(plate.triangleCount).toBe(12);
     expect(plate.volumeMm3).toBe(mesh.volumeMm3);
-    expect(plate.bounds.min.x).toBe(-2);
-    expect(plate.bounds.max.x).toBe(2);
-    expect(plate.bounds.min.y).toBe(-3);
-    expect(plate.bounds.max.y).toBe(3);
-    expect(plate.bounds.min.z).toBe(0);
-    expect(plate.bounds.max.z).toBe(8);
+    expect(plate.bounds.min).toEqual(new Vec3(-2, -3, 0));
+    expect(plate.bounds.max).toEqual(new Vec3(2, 3, 8));
   });
 
-  it('packs 7 dice across 2 centered rows on XY with exact gapMm spacing and z = 0', () => {
+  it('packs 7 dice across 2 centered rows on XY with exact gapMm spacing, z = 0, and identical platter offsets', () => {
     const specs: ReadonlyArray<readonly [number, number, number, number]> = [
-      [10, 10, 10, -2],
-      [16, 16, 16, -8],
-      [14, 14, 14, 3],
-      [12, 18, 12, -1],
-      [14, 14, 15, 0],
-      [18, 16, 18, -4],
-      [20, 20, 20, -10],
+      [10, 10, 10, -2], [16, 16, 16, -8], [14, 14, 14, 3], [12, 18, 12, -1],
+      [14, 14, 15, 0], [18, 16, 18, -4], [20, 20, 20, -10],
     ];
     const entries: NamedMeshEntry[] = specs.map(([wx, wy, hz, z0], idx) => ({
       fileName: `die_${idx}`,
@@ -75,35 +73,31 @@ describe('arrangeBuildPlateMesh', () => {
       validation: VALID_REPORT,
     }));
 
+    const offsets = computeBuildPlateOffsets(entries.map((e, i) => ({ id: `id_${i}`, bounds: e.mesh.bounds })));
     const plate = arrangeBuildPlateMesh(entries);
     expect(plate.triangleCount).toBe(7 * 12);
-    const expectedVol = entries.reduce((sum, e) => sum + e.mesh.volumeMm3, 0);
-    expect(plate.volumeMm3).toBeCloseTo(expectedVol, 6);
+    expect(plate.volumeMm3).toBeCloseTo(entries.reduce((sum, e) => sum + e.mesh.volumeMm3, 0), 6);
     expect(plate.bounds.min.z).toBe(0);
     expect(plate.bounds.max.z).toBe(20);
     expect(plate.bounds.center.x).toBeCloseTo(0, 5);
     expect(plate.bounds.center.y).toBeCloseTo(0, 5);
 
     const boxes = entries.map((_, i) => sliceBounds(plate.positions, i * 8, 8));
-    for (const box of boxes) {
-      expect(box.min.z).toBe(0);
+    for (let i = 0; i < boxes.length; i++) {
+      expect(boxes[i]!.min.z).toBe(0);
+      expect(boxes[i]!.min).toEqual(entries[i]!.mesh.bounds.min.add(offsets.get(`id_${i}`)!));
     }
-
-    // Row 0 has 5 dice (indices 0..4), Row 1 has 2 dice (indices 5..6), separated by default gapMm = 4.
-    for (let i = 0; i < 4; i++) {
-      expect(boxes[i + 1]!.min.x - boxes[i]!.max.x).toBeCloseTo(4, 5);
-    }
+    for (let i = 0; i < 4; i++) expect(boxes[i + 1]!.min.x - boxes[i]!.max.x).toBeCloseTo(4, 5);
     expect(boxes[6]!.min.x - boxes[5]!.max.x).toBeCloseTo(4, 5);
     const row0MaxY = Math.max(...boxes.slice(0, 5).map((b) => b.max.y));
     const row1MinY = Math.min(...boxes.slice(5, 7).map((b) => b.min.y));
     expect(row1MinY - row0MaxY).toBeCloseTo(4, 5);
 
-    // Pairwise non-overlapping XY footprints across all 7 dice.
     for (let a = 0; a < boxes.length; a++) {
       for (let b = a + 1; b < boxes.length; b++) {
-        const separatedX = boxes[a]!.max.x <= boxes[b]!.min.x || boxes[b]!.max.x <= boxes[a]!.min.x;
-        const separatedY = boxes[a]!.max.y <= boxes[b]!.min.y || boxes[b]!.max.y <= boxes[a]!.min.y;
-        expect(separatedX || separatedY).toBe(true);
+        const sepX = boxes[a]!.max.x <= boxes[b]!.min.x || boxes[b]!.max.x <= boxes[a]!.min.x;
+        const sepY = boxes[a]!.max.y <= boxes[b]!.min.y || boxes[b]!.max.y <= boxes[a]!.min.y;
+        expect(sepX || sepY).toBe(true);
       }
     }
   });
@@ -114,12 +108,9 @@ describe('arrangeBuildPlateMesh', () => {
       objectName: `cube_${i}`,
       mesh: makeBoxMesh(new Vec3(-1, -1, -1), new Vec3(1, 1, 1)),
     }));
-
     const plate = arrangeBuildPlateMesh(entries, { gapMm: 0, maxPerRow: 2 });
-    expect(plate.bounds.min.x).toBe(-2);
-    expect(plate.bounds.max.x).toBe(2);
-    expect(plate.bounds.min.y).toBe(-2);
-    expect(plate.bounds.max.y).toBe(2);
+    expect(plate.bounds.min).toEqual(new Vec3(-2, -2, 0));
+    expect(plate.bounds.max).toEqual(new Vec3(2, 2, 2));
 
     const stlBytes = new BinaryStlExporter().export(plate, { objectName: 'plate' });
     expect(stlBytes.byteLength).toBe(84 + 50 * plate.triangleCount);
@@ -134,31 +125,21 @@ describe('arrangeBuildPlateMesh', () => {
     expect(lines.filter((l) => l.startsWith('f '))).toHaveLength(plate.triangleCount);
   });
 
-  it('rejects empty entries, non-manifold entries, negative gapMm, and maxPerRow < 1', () => {
+  it('rejects empty entries, duplicate ids, non-manifold entries, negative gapMm, and maxPerRow < 1', () => {
     const validMesh = makeBoxMesh(new Vec3(0, 0, 0), new Vec3(2, 2, 2));
     expect(() => arrangeBuildPlateMesh([])).toThrow(/empty/i);
     expect(() =>
+      computeBuildPlateOffsets([{ id: 'dup', bounds: validMesh.bounds }, { id: 'dup', bounds: validMesh.bounds }]),
+    ).toThrow(/duplicate/i);
+    expect(() =>
       arrangeBuildPlateMesh([{ fileName: 'bad_d20', objectName: 'bad', mesh: validMesh, validation: INVALID_REPORT }]),
     ).toThrow(/non-manifold.*bad_d20.*NotManifold/i);
-    expect(() =>
-      arrangeBuildPlateMesh([{ fileName: 'd6', objectName: 'd6', mesh: validMesh }], { gapMm: -0.5 }),
-    ).toThrow(/gapMm/i);
-    expect(() =>
-      arrangeBuildPlateMesh([{ fileName: 'd6', objectName: 'd6', mesh: validMesh }], { gapMm: Number.NaN }),
-    ).toThrow(/gapMm/i);
-    expect(() =>
-      arrangeBuildPlateMesh([{ fileName: 'd6', objectName: 'd6', mesh: validMesh }], { maxPerRow: 0 }),
-    ).toThrow(/maxPerRow/i);
-    expect(() =>
-      arrangeBuildPlateMesh([{ fileName: 'd6', objectName: 'd6', mesh: validMesh }], { maxPerRow: 1.5 }),
-    ).toThrow(/maxPerRow/i);
+    expect(() => arrangeBuildPlateMesh([{ fileName: 'd6', objectName: 'd6', mesh: validMesh }], { gapMm: -0.5 })).toThrow(/gapMm/i);
+    expect(() => arrangeBuildPlateMesh([{ fileName: 'd6', objectName: 'd6', mesh: validMesh }], { gapMm: Number.NaN })).toThrow(/gapMm/i);
+    expect(() => arrangeBuildPlateMesh([{ fileName: 'd6', objectName: 'd6', mesh: validMesh }], { maxPerRow: 0 })).toThrow(/maxPerRow/i);
+    expect(() => arrangeBuildPlateMesh([{ fileName: 'd6', objectName: 'd6', mesh: validMesh }], { maxPerRow: 1.5 })).toThrow(/maxPerRow/i);
 
-    const oobMesh: IndexedMesh = {
-      ...validMesh,
-      indices: new Uint32Array([0, 1, 99, ...validMesh.indices.slice(3)]),
-    };
-    expect(() =>
-      arrangeBuildPlateMesh([{ fileName: 'oob_d6', objectName: 'oob', mesh: oobMesh }]),
-    ).toThrow(/out of bounds.*oob_d6/i);
+    const oobMesh: IndexedMesh = { ...validMesh, indices: new Uint32Array([0, 1, 99, ...validMesh.indices.slice(3)]) };
+    expect(() => arrangeBuildPlateMesh([{ fileName: 'oob_d6', objectName: 'oob', mesh: oobMesh }])).toThrow(/out of bounds.*oob_d6/i);
   });
 });
