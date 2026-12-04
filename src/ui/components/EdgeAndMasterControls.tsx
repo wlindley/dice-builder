@@ -106,7 +106,7 @@ export function FinSupportControls({
       {finSupports.enabled && (
         <>
           <SliderField id={`${idPrefix}-fin-thick`} label="Fin Thickness" unit="mm" value={finSupports.finThicknessMm} min={0.2} max={1.0} step={0.05} override={sliderMeta('finThicknessMm')} onChange={(finThicknessMm) => onUpdate({ finThicknessMm }, `${coalescePrefix}:finThick`)} />
-          <SliderField id={`${idPrefix}-fin-depth`} label="Fin Depth" unit="mm" value={finSupports.finDepthMm} min={0.4} max={3.0} step={0.05} override={sliderMeta('finDepthMm')} onChange={(finDepthMm) => onUpdate({ finDepthMm }, `${coalescePrefix}:finDepth`)} />
+          <SliderField id={`${idPrefix}-fin-depth`} label="Fin Base Height" unit="mm" value={finSupports.finDepthMm} min={0} max={4.0} step={0.1} override={sliderMeta('finDepthMm')} onChange={(finDepthMm) => onUpdate({ finDepthMm }, `${coalescePrefix}:finDepth`)} />
           <SliderField id={`${idPrefix}-fin-clear`} label="Tip Clearance" unit="mm" value={finSupports.tipClearanceMm} min={0} max={3.0} step={0.1} override={sliderMeta('tipClearanceMm')} onChange={(tipClearanceMm) => onUpdate({ tipClearanceMm }, `${coalescePrefix}:finClear`)} />
         </>
       )}

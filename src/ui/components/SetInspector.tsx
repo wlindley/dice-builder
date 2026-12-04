@@ -1,6 +1,7 @@
 import type { DefaultsPatch, EmbeddedFontAsset, StyleConfig } from '../../project';
 import type { IndicatorPlacement, IndicatorStyle } from '../../vector';
 import { computeSnugBlankWallMm, evaluateBlankClearance } from '../blankClearance';
+import type { PreviewMode } from '../useWorkspaceEffects';
 import { EdgeProfileControls, FinSupportControls } from './EdgeAndMasterControls';
 import { CheckboxField, FontSelectField, SelectField, SliderField } from './FieldControls';
 import { FontUploadControl } from './FontUploadControl';
@@ -10,8 +11,8 @@ export interface SetInspectorProps {
   readonly defaults: StyleConfig;
   readonly embeddedFonts: Readonly<Record<string, EmbeddedFontAsset>>;
   readonly maxEngravingDepthMm?: number;
-  readonly previewMode?: 'master' | 'blank';
-  readonly onToggleBlankPreview?: () => void;
+  readonly previewMode?: PreviewMode;
+  readonly onSetPreviewMode?: (mode: PreviewMode) => void;
   readonly onUpdateDefaults: (patch: DefaultsPatch, coalesceKey?: string) => void;
   readonly onUploadFont: (asset: EmbeddedFontAsset) => void;
 }
@@ -32,7 +33,7 @@ export function SetInspector({
   embeddedFonts,
   maxEngravingDepthMm,
   previewMode = 'master',
-  onToggleBlankPreview,
+  onSetPreviewMode,
   onUpdateDefaults,
   onUploadFont,
 }: SetInspectorProps) {
@@ -76,9 +77,13 @@ export function SetInspector({
           <button type="button" className="btn btn-xs" onClick={() => onUpdateDefaults({ blankWallThicknessMm: snugWallMm })}>
             Fit Snug (+0.2 mm)
           </button>
-          {onToggleBlankPreview && (
-            <button type="button" className="btn btn-xs" onClick={onToggleBlankPreview}>
-              {previewMode === 'blank' ? 'View Master' : 'Preview Blank'}
+          {onSetPreviewMode && (
+            <button
+              type="button"
+              className="btn btn-xs"
+              onClick={() => onSetPreviewMode(previewMode === 'master' ? 'xray' : 'master')}
+            >
+              {previewMode === 'master' ? 'X-Ray' : 'Back to Master'}
             </button>
           )}
         </div>

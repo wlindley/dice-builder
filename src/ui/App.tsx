@@ -76,6 +76,7 @@ export function App() {
             <DiceViewport
               projectRevision={c.projectRevision}
               buildResult={c.buildResult}
+              blankBuildResult={c.blankBuildResult}
               isBuilding={c.isBuilding}
               buildError={c.buildError}
               pointCut={c.activePointCut}
@@ -101,8 +102,8 @@ export function App() {
               geometryClient={c.geometryClient}
               previewMode={c.previewMode}
               onSetPreviewMode={c.setPreviewMode}
-              showPrintPose={c.showPrintPose}
-              onTogglePrintPose={c.togglePrintPose}
+              showPrintPose={c.platterPrintPose}
+              onTogglePrintPose={c.togglePlatterPrintPose}
               onSelectDie={c.selectDie}
               onOpenSingleDie={c.openSingleDie}
             />
@@ -139,7 +140,7 @@ export function App() {
                 embeddedFonts={project.assets.fonts}
                 maxEngravingDepthMm={computeMaxEngravingDepthMm(project)}
                 previewMode={c.previewMode}
-                onToggleBlankPreview={() => c.setPreviewMode((m) => (m === 'blank' ? 'master' : 'blank'))}
+                onSetPreviewMode={c.setPreviewMode}
                 onUpdateDefaults={(patch, key) => c.commitProject(updateProjectDefaults(project, patch), key)}
                 onUploadFont={(asset) => {
                   const { project: next, assetId } = addEmbeddedFontAsset(project, asset);

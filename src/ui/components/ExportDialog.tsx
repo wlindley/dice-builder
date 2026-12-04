@@ -85,6 +85,7 @@ export function ExportDialog(props: ExportDialogProps) {
   const handleScopeChange = (next: ExportScope) => {
     setScope(next);
     if (next === 'active' && mode === 'both') setMode('master');
+    if (next === 'build-plate') setOrientation('print');
   };
 
   const handleToggleFins = (checked: boolean) => {
