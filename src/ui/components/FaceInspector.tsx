@@ -9,6 +9,7 @@ import {
 } from '../../project';
 import { BUILTIN_SYMBOLS } from '../../vector';
 import { getDieFaceDescriptors } from '../faceSummary';
+import { CollapsibleSection } from './CollapsibleSection';
 import { FaceSvgControls } from './FaceSvgControls';
 import { FieldHeader, FontSelectField, SelectField, SliderField } from './FieldControls';
 
@@ -34,6 +35,27 @@ const INDICATOR_MODE_OPTIONS = [
   { value: 'on', label: 'Force On' },
   { value: 'off', label: 'Force Off' },
 ] as const;
+
+type FaceSliderKey = 'depthMm' | 'draftAngleDeg' | 'scale' | 'offsetXMm' | 'offsetYMm' | 'rotationDeg' | 'letterSpacingEm';
+
+const FACE_SLIDERS: ReadonlyArray<{
+  readonly key: FaceSliderKey;
+  readonly id: string;
+  readonly label: string;
+  readonly unit?: string;
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  readonly coalesce: string;
+}> = [
+  { key: 'depthMm', id: 'face-depth', label: 'Depth', unit: 'mm', min: 0.1, max: 2.0, step: 0.05, coalesce: 'depth' },
+  { key: 'draftAngleDeg', id: 'face-draft', label: 'Draft Angle', unit: '°', min: 0, max: 30, step: 0.5, coalesce: 'draft' },
+  { key: 'scale', id: 'face-scale', label: 'Scale', min: 0.25, max: 1.2, step: 0.02, coalesce: 'scale' },
+  { key: 'offsetXMm', id: 'face-offx', label: 'Offset X', unit: 'mm', min: -5, max: 5, step: 0.05, coalesce: 'offsetX' },
+  { key: 'offsetYMm', id: 'face-offy', label: 'Offset Y', unit: 'mm', min: -5, max: 5, step: 0.05, coalesce: 'offsetY' },
+  { key: 'rotationDeg', id: 'face-rot', label: 'Rotation', unit: '°', min: -180, max: 180, step: 1, coalesce: 'rotation' },
+  { key: 'letterSpacingEm', id: 'face-spacing', label: 'Letter Spacing', unit: 'em', min: -0.1, max: 0.3, step: 0.01, coalesce: 'letterSpacing' },
+];
 
 const ICON_SYMBOLS = BUILTIN_SYMBOLS.filter((s) => s.category === 'icon');
 const PIP_SYMBOLS = BUILTIN_SYMBOLS.filter((s) => s.category === 'pips');
@@ -64,11 +86,9 @@ export function FaceInspector(props: FaceInspectorProps) {
 
   const handleContentKind = (kind: FaceContent['kind']) => {
     setPendingSvg(false);
-    if (kind === 'number') {
-      onUpdateFace(faceIndex, { content: undefined });
-    } else if (kind === 'blank') {
-      onUpdateFace(faceIndex, { content: { kind: 'blank' } });
-    } else if (kind === 'text') {
+    if (kind === 'number') onUpdateFace(faceIndex, { content: undefined });
+    else if (kind === 'blank') onUpdateFace(faceIndex, { content: { kind: 'blank' } });
+    else if (kind === 'text') {
       const value = resolved.content.kind === 'text' ? resolved.content.value : defaultText;
       onUpdateFace(faceIndex, { content: { kind: 'text', value } });
     } else if (kind === 'symbol') {
@@ -76,11 +96,8 @@ export function FaceInspector(props: FaceInspectorProps) {
       onUpdateFace(faceIndex, { content: { kind: 'symbol', symbolId } });
     } else {
       const firstSvgId = Object.keys(project.assets.svgs)[0];
-      if (firstSvgId) {
-        onUpdateFace(faceIndex, { content: { kind: 'svg', assetId: firstSvgId } });
-      } else {
-        setPendingSvg(true);
-      }
+      if (firstSvgId) onUpdateFace(faceIndex, { content: { kind: 'svg', assetId: firstSvgId } });
+      else setPendingSvg(true);
     }
   };
 
@@ -93,82 +110,58 @@ export function FaceInspector(props: FaceInspectorProps) {
         </button>
       </div>
 
-      <SelectField
-        id="face-content-kind"
-        label="Face Content"
-        value={activeKind}
-        options={CONTENT_KIND_OPTIONS}
-        override={{ isOverridden: ov?.content !== undefined, onReset: () => { setPendingSvg(false); onUpdateFace(faceIndex, { content: undefined }); } }}
-        onChange={(v) => handleContentKind(v as FaceContent['kind'])}
-      />
-
-      {activeKind === 'text' && resolved.content.kind === 'text' && (
-        <div className="field">
-          <label className="field-head" htmlFor="face-custom-text">Custom Text</label>
-          <input
-            id="face-custom-text"
-            className="input"
-            type="text"
-            value={resolved.content.value}
-            onChange={(e) => onUpdateFace(faceIndex, { content: { kind: 'text', value: e.target.value } }, `face:${die.id}:${faceIndex}:customText`)}
-          />
-        </div>
-      )}
-
-      {activeKind === 'symbol' && resolved.content.kind === 'symbol' && (
-        <div className="field">
-          <FieldHeader label="Built-in Symbol" htmlFor="face-symbol-select" />
-          <select
-            id="face-symbol-select"
-            className="select"
-            value={resolved.content.symbolId}
-            onChange={(e) => onUpdateFace(faceIndex, { content: { kind: 'symbol', symbolId: e.target.value } })}
-          >
-            <optgroup label="Icons">
-              {ICON_SYMBOLS.map((s) => <option key={s.id} value={s.id}>{s.displayName}</option>)}
-            </optgroup>
-            <optgroup label="Pips">
-              {PIP_SYMBOLS.map((s) => <option key={s.id} value={s.id}>{s.displayName}</option>)}
-            </optgroup>
-          </select>
-        </div>
-      )}
-
-      {activeKind === 'svg' && (
-        <FaceSvgControls
-          svgs={project.assets.svgs}
-          selectedAssetId={resolved.content.kind === 'svg' ? resolved.content.assetId : null}
-          onSelectAsset={(assetId) => { setPendingSvg(false); onUpdateFace(faceIndex, { content: { kind: 'svg', assetId } }); }}
-          onImportSvg={(asset) => { setPendingSvg(false); onAddSvgForFace(faceIndex, asset); }}
-        />
-      )}
-
-      <FontSelectField
-        id="face-font"
-        label="Font"
-        fontRef={resolved.fontRef}
-        embeddedFonts={project.assets.fonts}
-        override={{ isOverridden: ov?.fontRef !== undefined, onReset: () => onUpdateFace(faceIndex, { fontRef: undefined }) }}
-        onChange={(fontRef) => onUpdateFace(faceIndex, { fontRef })}
-      />
-      <SliderField id="face-depth" label="Depth" unit="mm" value={resolved.depthMm} min={0.1} max={2.0} step={0.05} override={{ isOverridden: ov?.depthMm !== undefined, onReset: () => onUpdateFace(faceIndex, { depthMm: undefined }) }} onChange={(depthMm) => onUpdateFace(faceIndex, { depthMm }, `face:${die.id}:${faceIndex}:depth`)} />
-      <SliderField id="face-draft" label="Draft Angle" unit="°" value={resolved.draftAngleDeg} min={0} max={30} step={0.5} override={{ isOverridden: ov?.draftAngleDeg !== undefined, onReset: () => onUpdateFace(faceIndex, { draftAngleDeg: undefined }) }} onChange={(draftAngleDeg) => onUpdateFace(faceIndex, { draftAngleDeg }, `face:${die.id}:${faceIndex}:draft`)} />
-      <SliderField id="face-scale" label="Scale" value={resolved.scale} min={0.25} max={1.2} step={0.02} override={{ isOverridden: ov?.scale !== undefined, onReset: () => onUpdateFace(faceIndex, { scale: undefined }) }} onChange={(scale) => onUpdateFace(faceIndex, { scale }, `face:${die.id}:${faceIndex}:scale`)} />
-      <SliderField id="face-offx" label="Offset X" unit="mm" value={resolved.offsetXMm} min={-5} max={5} step={0.05} override={{ isOverridden: ov?.offsetXMm !== undefined, onReset: () => onUpdateFace(faceIndex, { offsetXMm: undefined }) }} onChange={(offsetXMm) => onUpdateFace(faceIndex, { offsetXMm }, `face:${die.id}:${faceIndex}:offsetX`)} />
-      <SliderField id="face-offy" label="Offset Y" unit="mm" value={resolved.offsetYMm} min={-5} max={5} step={0.05} override={{ isOverridden: ov?.offsetYMm !== undefined, onReset: () => onUpdateFace(faceIndex, { offsetYMm: undefined }) }} onChange={(offsetYMm) => onUpdateFace(faceIndex, { offsetYMm }, `face:${die.id}:${faceIndex}:offsetY`)} />
-      <SliderField id="face-rot" label="Rotation" unit="°" value={resolved.rotationDeg} min={-180} max={180} step={1} override={{ isOverridden: ov?.rotationDeg !== undefined, onReset: () => onUpdateFace(faceIndex, { rotationDeg: undefined }) }} onChange={(rotationDeg) => onUpdateFace(faceIndex, { rotationDeg }, `face:${die.id}:${faceIndex}:rotation`)} />
-      <SliderField id="face-spacing" label="Letter Spacing" unit="em" value={resolved.letterSpacingEm} min={-0.1} max={0.3} step={0.01} override={{ isOverridden: ov?.letterSpacingEm !== undefined, onReset: () => onUpdateFace(faceIndex, { letterSpacingEm: undefined }) }} onChange={(letterSpacingEm) => onUpdateFace(faceIndex, { letterSpacingEm }, `face:${die.id}:${faceIndex}:letterSpacing`)} />
-
-      {(activeKind === 'number' || activeKind === 'text') && (
+      <CollapsibleSection title="Face Content" defaultOpen={true}>
         <SelectField
-          id="face-ind-69"
-          label="6/9 Indicator"
-          value={indicatorMode}
-          options={INDICATOR_MODE_OPTIONS}
-          override={{ isOverridden: ov?.showIndicator69 !== undefined, onReset: () => onUpdateFace(faceIndex, { showIndicator69: undefined }) }}
-          onChange={(v) => onUpdateFace(faceIndex, { showIndicator69: v === 'auto' ? undefined : v === 'on' })}
+          id="face-content-kind" label="Face Content" value={activeKind} options={CONTENT_KIND_OPTIONS}
+          override={{ isOverridden: ov?.content !== undefined, onReset: () => { setPendingSvg(false); onUpdateFace(faceIndex, { content: undefined }); } }}
+          onChange={(v) => handleContentKind(v as FaceContent['kind'])}
         />
-      )}
+        {activeKind === 'text' && resolved.content.kind === 'text' && (
+          <div className="field">
+            <label className="field-head" htmlFor="face-custom-text">Custom Text</label>
+            <input id="face-custom-text" className="input" type="text" value={resolved.content.value} onChange={(e) => onUpdateFace(faceIndex, { content: { kind: 'text', value: e.target.value } }, `face:${die.id}:${faceIndex}:customText`)} />
+          </div>
+        )}
+        {activeKind === 'symbol' && resolved.content.kind === 'symbol' && (
+          <div className="field">
+            <FieldHeader label="Built-in Symbol" htmlFor="face-symbol-select" />
+            <select id="face-symbol-select" className="select" value={resolved.content.symbolId} onChange={(e) => onUpdateFace(faceIndex, { content: { kind: 'symbol', symbolId: e.target.value } })}>
+              <optgroup label="Icons">{ICON_SYMBOLS.map((s) => <option key={s.id} value={s.id}>{s.displayName}</option>)}</optgroup>
+              <optgroup label="Pips">{PIP_SYMBOLS.map((s) => <option key={s.id} value={s.id}>{s.displayName}</option>)}</optgroup>
+            </select>
+          </div>
+        )}
+        {activeKind === 'svg' && (
+          <FaceSvgControls
+            svgs={project.assets.svgs}
+            selectedAssetId={resolved.content.kind === 'svg' ? resolved.content.assetId : null}
+            onSelectAsset={(assetId) => { setPendingSvg(false); onUpdateFace(faceIndex, { content: { kind: 'svg', assetId } }); }}
+            onImportSvg={(asset) => { setPendingSvg(false); onAddSvgForFace(faceIndex, asset); }}
+          />
+        )}
+        {(activeKind === 'number' || activeKind === 'text') && (
+          <SelectField
+            id="face-ind-69" label="6/9 Indicator" value={indicatorMode} options={INDICATOR_MODE_OPTIONS}
+            override={{ isOverridden: ov?.showIndicator69 !== undefined, onReset: () => onUpdateFace(faceIndex, { showIndicator69: undefined }) }}
+            onChange={(v) => onUpdateFace(faceIndex, { showIndicator69: v === 'auto' ? undefined : v === 'on' })}
+          />
+        )}
+      </CollapsibleSection>
+
+      <CollapsibleSection title="Placement & Depth Overrides" defaultOpen={true}>
+        <FontSelectField
+          id="face-font" label="Font" fontRef={resolved.fontRef} embeddedFonts={project.assets.fonts}
+          override={{ isOverridden: ov?.fontRef !== undefined, onReset: () => onUpdateFace(faceIndex, { fontRef: undefined }) }}
+          onChange={(fontRef) => onUpdateFace(faceIndex, { fontRef })}
+        />
+        {FACE_SLIDERS.map((s) => (
+          <SliderField
+            key={s.key} id={s.id} label={s.label} unit={s.unit} value={resolved[s.key]} min={s.min} max={s.max} step={s.step}
+            override={{ isOverridden: ov?.[s.key] !== undefined, onReset: () => onUpdateFace(faceIndex, { [s.key]: undefined }) }}
+            onChange={(v) => onUpdateFace(faceIndex, { [s.key]: v }, `face:${die.id}:${faceIndex}:${s.coalesce}`)}
+          />
+        ))}
+      </CollapsibleSection>
     </>
   );
 }

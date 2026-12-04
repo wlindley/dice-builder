@@ -52,8 +52,20 @@ html, body, #root { margin: 0; height: 100%; background: var(--bg-app); color: v
   padding: 10px 6px; font-size: 12px; font-weight: 600; cursor: pointer;
 }
 .tab-btn.active { color: var(--text); border-bottom-color: var(--accent); background: var(--bg-elevated); }
-.inspector-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.inspector-body { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .section-head { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin: 0 0 6px; }
+.inspector-section { border: 1px solid var(--border); border-radius: 6px; background: var(--bg-panel); }
+.inspector-section-summary { list-style: none; display: flex; align-items: center; gap: 6px; padding: 7px 10px; cursor: pointer; user-select: none; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); border-radius: 6px; }
+.inspector-section-summary::-webkit-details-marker { display: none; }
+.inspector-section-summary::before { content: "▸"; font-size: 10px; line-height: 1; transition: transform 0.12s ease; }
+.inspector-section[open] > .inspector-section-summary::before { transform: rotate(90deg); }
+.inspector-section-summary:hover { background: var(--bg-elevated); color: var(--text); }
+.inspector-section[open] > .inspector-section-summary { border-bottom: 1px solid var(--border); border-radius: 6px 6px 0 0; color: var(--text); }
+.inspector-section-title { flex: 1; min-width: 0; }
+.inspector-section-badge { font-size: 10px; font-weight: 600; text-transform: none; letter-spacing: 0; padding: 1px 6px; border-radius: 999px; background: var(--bg-elevated); color: var(--text-muted); border: 1px solid var(--border); }
+.inspector-section-body { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.blank-summary { margin: 0; font-size: 11px; color: var(--text-muted); line-height: 1.35; }
+.blank-clearance-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; flex-wrap: wrap; }
 .btn {
   background: var(--bg-elevated); color: var(--text); border: 1px solid var(--border); border-radius: 5px;
   padding: 5px 9px; font-size: 12px; cursor: pointer; white-space: nowrap;
@@ -139,10 +151,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: r
 .status-box.error { border-color: var(--danger); color: var(--danger); }
 .status-box.ok { border-color: var(--ok); color: var(--ok); }
 .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
-.segmented-btn {
-  border: 0; border-right: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-muted);
-  padding: 4px 9px; font-size: 12px; cursor: pointer; white-space: nowrap;
-}
+.segmented-btn { border: 0; border-right: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-muted); padding: 4px 9px; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .segmented-btn:last-child { border-right: 0; }
 .segmented-btn:hover { background: var(--bg-hover); color: var(--text); }
 .segmented-btn.active, .segmented-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-contrast); font-weight: 600; }
@@ -151,16 +160,10 @@ dialog.raster-dialog { width: min(560px, 94vw); }
 .raster-preview-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .raster-preview-card { display: flex; flex-direction: column; gap: 4px; }
 .raster-preview-label { font-size: 11px; color: var(--text-muted); }
-.raster-preview-box {
-  background: #f6f8fa; border: 1px solid var(--border); border-radius: 6px; height: 180px;
-  display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 6px;
-}
+.raster-preview-box { background: #f6f8fa; border: 1px solid var(--border); border-radius: 6px; height: 180px; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 6px; }
 .raster-preview-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .contact-sheet { position: absolute; inset: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .contact-sheet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.contact-card, .contact-sheet-card {
-  background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px;
-  display: flex; flex-direction: column; gap: 6px; cursor: pointer; text-align: left; color: var(--text);
-}
+.contact-card, .contact-sheet-card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; text-align: left; color: var(--text); }
 .contact-card:hover, .contact-sheet-card:hover { background: var(--bg-hover); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
 .contact-card.active, .contact-sheet-card.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg-panel)); }
