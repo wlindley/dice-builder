@@ -91,6 +91,7 @@ export function DieInspector({ project, die, onUpdateDie }: DieInspectorProps) {
         id="die-font"
         label="Font"
         fontRef={resolved.fontRef}
+        embeddedFonts={project.assets.fonts}
         override={{ isOverridden: ov.fontRef !== undefined, onReset: () => onUpdateDie({ styleOverrides: { fontRef: undefined } }) }}
         onChange={(fontRef) => onUpdateDie({ styleOverrides: { fontRef } })}
       />

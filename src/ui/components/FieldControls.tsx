@@ -1,5 +1,5 @@
 import type { ChangeEvent } from 'react';
-import type { FontRef } from '../../project';
+import type { EmbeddedFontAsset, FontRef } from '../../project';
 import { BUNDLED_FONTS } from '../../vector';
 
 export interface OverrideMeta {
@@ -18,10 +18,7 @@ export function FieldHeader({ label, htmlFor, unit, override }: FieldHeaderProps
   return (
     <div className="field-head">
       <label className="field-label" htmlFor={htmlFor}>
-        <span>
-          {label}
-          {unit ? ` (${unit})` : ''}
-        </span>
+        <span>{label}{unit ? ` (${unit})` : ''}</span>
         {override && (
           <span className={override.isOverridden ? 'badge-overridden' : 'badge-inherited'}>
             {override.isOverridden ? 'Override' : '(inherited)'}
@@ -29,9 +26,7 @@ export function FieldHeader({ label, htmlFor, unit, override }: FieldHeaderProps
         )}
       </label>
       {override?.isOverridden && (
-        <button type="button" className="btn btn-xs" onClick={override.onReset}>
-          Reset
-        </button>
+        <button type="button" className="btn btn-xs" onClick={override.onReset}>Reset</button>
       )}
     </div>
   );
@@ -63,15 +58,7 @@ export function SliderField(props: SliderFieldProps) {
     <div className="field">
       <FieldHeader label={label} htmlFor={id} unit={unit} override={override} />
       <div className="slider-row">
-        <input
-          id={id}
-          type="range"
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          onChange={handleInput}
-        />
+        <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={handleInput} />
         <input
           aria-label={`${label} numeric value`}
           className="input"
@@ -105,16 +92,9 @@ export function SelectField({ id, label, value, options, override, onChange }: S
   return (
     <div className="field">
       <FieldHeader label={label} htmlFor={id} override={override} />
-      <select
-        id={id}
-        className="select"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
+      <select id={id} className="select" value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
+          <option key={opt.value} value={opt.value}>{opt.label}</option>
         ))}
       </select>
     </div>
@@ -125,32 +105,53 @@ export interface FontSelectFieldProps {
   readonly id: string;
   readonly label: string;
   readonly fontRef: FontRef;
+  readonly embeddedFonts?: Readonly<Record<string, EmbeddedFontAsset>>;
   readonly override?: OverrideMeta;
   readonly onChange: (fontRef: FontRef) => void;
 }
 
-export function FontSelectField({ id, label, fontRef, override, onChange }: FontSelectFieldProps) {
-  const options: SelectOption[] = BUNDLED_FONTS.map((font) => ({
-    value: font.id,
-    label: `${font.displayName} (${font.category})`,
-  }));
-  const currentVal = fontRef.kind === 'bundled' ? fontRef.id : `embedded:${fontRef.assetId}`;
-  if (fontRef.kind === 'embedded') {
-    options.unshift({ value: currentVal, label: `Embedded (${fontRef.assetId})` });
-  }
+const EMBEDDED_PREFIX = 'embedded:';
+
+export function FontSelectField(props: FontSelectFieldProps) {
+  const { id, label, fontRef, embeddedFonts, override, onChange } = props;
+  const currentVal = fontRef.kind === 'bundled' ? fontRef.id : `${EMBEDDED_PREFIX}${fontRef.assetId}`;
+  const uploaded = Object.entries(embeddedFonts ?? {}).sort(([, a], [, b]) =>
+    a.familyName.localeCompare(b.familyName),
+  );
+  const missingEmbedded =
+    fontRef.kind === 'embedded' && !(fontRef.assetId in (embeddedFonts ?? {}));
+
+  const handleSelect = (next: string) => {
+    onChange(
+      next.startsWith(EMBEDDED_PREFIX)
+        ? { kind: 'embedded', assetId: next.slice(EMBEDDED_PREFIX.length) }
+        : { kind: 'bundled', id: next },
+    );
+  };
+
   return (
-    <SelectField
-      id={id}
-      label={label}
-      value={currentVal}
-      options={options}
-      override={override}
-      onChange={(next) => {
-        if (!next.startsWith('embedded:')) {
-          onChange({ kind: 'bundled', id: next });
-        }
-      }}
-    />
+    <div className="field">
+      <FieldHeader label={label} htmlFor={id} override={override} />
+      <select id={id} className="select" value={currentVal} onChange={(e) => handleSelect(e.target.value)}>
+        {(uploaded.length > 0 || missingEmbedded) && (
+          <optgroup label="Uploaded Fonts">
+            {missingEmbedded && fontRef.kind === 'embedded' && (
+              <option value={currentVal}>{`Embedded (${fontRef.assetId})`}</option>
+            )}
+            {uploaded.map(([assetId, asset]) => (
+              <option key={assetId} value={`${EMBEDDED_PREFIX}${assetId}`}>
+                {asset.familyName} ({asset.format.toUpperCase()})
+              </option>
+            ))}
+          </optgroup>
+        )}
+        <optgroup label="Bundled Fonts">
+          {BUNDLED_FONTS.map((f) => (
+            <option key={f.id} value={f.id}>{f.displayName} ({f.category})</option>
+          ))}
+        </optgroup>
+      </select>
+    </div>
   );
 }
 

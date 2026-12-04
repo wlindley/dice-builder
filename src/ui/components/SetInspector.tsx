@@ -1,4 +1,4 @@
-import type { DefaultsPatch, StyleConfig } from '../../project';
+import type { DefaultsPatch, EmbeddedFontAsset, StyleConfig } from '../../project';
 import type { PointCutConfig } from '../../shapes';
 import type { IndicatorPlacement, IndicatorStyle } from '../../vector';
 import {
@@ -7,10 +7,13 @@ import {
   SelectField,
   SliderField,
 } from './FieldControls';
+import { FontUploadControl } from './FontUploadControl';
 
 export interface SetInspectorProps {
   readonly defaults: StyleConfig;
+  readonly embeddedFonts: Readonly<Record<string, EmbeddedFontAsset>>;
   readonly onUpdateDefaults: (patch: DefaultsPatch, coalesceKey?: string) => void;
+  readonly onUploadFont: (asset: EmbeddedFontAsset) => void;
 }
 
 const INDICATOR_STYLE_OPTIONS = [
@@ -34,7 +37,12 @@ const POINT_CUT_SCOPE_OPTIONS = [
   { value: 'all', label: 'All vertices' },
 ] as const;
 
-export function SetInspector({ defaults, onUpdateDefaults }: SetInspectorProps) {
+export function SetInspector({
+  defaults,
+  embeddedFonts,
+  onUpdateDefaults,
+  onUploadFont,
+}: SetInspectorProps) {
   const { indicator69, pointCut } = defaults;
 
   const updatePointCut = (
@@ -63,8 +71,10 @@ export function SetInspector({ defaults, onUpdateDefaults }: SetInspectorProps) 
         id="set-font"
         label="Font"
         fontRef={defaults.fontRef}
+        embeddedFonts={embeddedFonts}
         onChange={(fontRef) => onUpdateDefaults({ fontRef })}
       />
+      <FontUploadControl onUploadFont={onUploadFont} />
       <SliderField id="set-depth" label="Engraving Depth" unit="mm" value={defaults.engravingDepthMm} min={0.1} max={2.0} step={0.05} onChange={(engravingDepthMm) => onUpdateDefaults({ engravingDepthMm }, 'set:depth')} />
       <SliderField id="set-draft" label="Draft Angle" unit="°" value={defaults.draftAngleDeg} min={0} max={30} step={0.5} onChange={(draftAngleDeg) => onUpdateDefaults({ draftAngleDeg }, 'set:draft')} />
       <SliderField id="set-scale" label="Font Scale" value={defaults.fontScale} min={0.3} max={1.0} step={0.02} onChange={(fontScale) => onUpdateDefaults({ fontScale }, 'set:scale')} />
