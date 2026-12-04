@@ -31,7 +31,7 @@ export function App() {
         canUndo={c.canUndo}
         canRedo={c.canRedo}
         onRenameProject={(name) =>
-          c.commitProject({ ...project, metadata: { ...project.metadata, name } })
+          c.commitProject({ ...project, metadata: { ...project.metadata, name } }, 'project-name')
         }
         onNewProject={c.newProject}
         onOpenProject={() => void c.openProject()}
@@ -100,14 +100,18 @@ export function App() {
             {c.inspectorTab === 'set' && (
               <SetInspector
                 defaults={project.defaults}
-                onUpdateDefaults={(patch) => c.commitProject(updateProjectDefaults(project, patch))}
+                onUpdateDefaults={(patch, coalesceKey) =>
+                  c.commitProject(updateProjectDefaults(project, patch), coalesceKey)
+                }
               />
             )}
             {c.inspectorTab === 'die' && (
               <DieInspector
                 project={project}
                 die={activeDie}
-                onUpdateDie={(patch) => c.commitProject(updateDie(project, activeDie.id, patch))}
+                onUpdateDie={(patch, coalesceKey) =>
+                  c.commitProject(updateDie(project, activeDie.id, patch), coalesceKey)
+                }
               />
             )}
             {c.inspectorTab === 'face' && (
@@ -115,8 +119,8 @@ export function App() {
                 project={project}
                 die={activeDie}
                 faceIndex={c.selectedFaceIndex}
-                onUpdateFace={(faceIdx, patch) =>
-                  c.commitProject(updateFaceOverride(project, activeDie.id, faceIdx, patch))
+                onUpdateFace={(faceIdx, patch, coalesceKey) =>
+                  c.commitProject(updateFaceOverride(project, activeDie.id, faceIdx, patch), coalesceKey)
                 }
                 onClearFace={(faceIdx) =>
                   c.commitProject(clearFaceOverride(project, activeDie.id, faceIdx))

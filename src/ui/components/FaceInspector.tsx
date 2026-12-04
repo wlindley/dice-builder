@@ -11,7 +11,7 @@ export interface FaceInspectorProps {
   readonly project: DiceProject;
   readonly die: DieConfig;
   readonly faceIndex: number | null;
-  readonly onUpdateFace: (faceIndex: number, patch: FaceOverride) => void;
+  readonly onUpdateFace: (faceIndex: number, patch: FaceOverride, coalesceKey?: string) => void;
   readonly onClearFace: (faceIndex: number) => void;
 }
 
@@ -90,7 +90,13 @@ export function FaceInspector(props: FaceInspectorProps) {
             className="input"
             type="text"
             value={resolved.content.value}
-            onChange={(e) => onUpdateFace(faceIndex, { content: { kind: 'text', value: e.target.value } })}
+            onChange={(e) =>
+              onUpdateFace(
+                faceIndex,
+                { content: { kind: 'text', value: e.target.value } },
+                `face:${die.id}:${faceIndex}:customText`,
+              )
+            }
           />
         </div>
       )}
@@ -102,13 +108,13 @@ export function FaceInspector(props: FaceInspectorProps) {
         override={{ isOverridden: ov?.fontRef !== undefined, onReset: () => onUpdateFace(faceIndex, { fontRef: undefined }) }}
         onChange={(fontRef) => onUpdateFace(faceIndex, { fontRef })}
       />
-      <SliderField id="face-depth" label="Depth" unit="mm" value={resolved.depthMm} min={0.1} max={2.0} step={0.05} override={{ isOverridden: ov?.depthMm !== undefined, onReset: () => onUpdateFace(faceIndex, { depthMm: undefined }) }} onChange={(depthMm) => onUpdateFace(faceIndex, { depthMm })} />
-      <SliderField id="face-draft" label="Draft Angle" unit="°" value={resolved.draftAngleDeg} min={0} max={30} step={0.5} override={{ isOverridden: ov?.draftAngleDeg !== undefined, onReset: () => onUpdateFace(faceIndex, { draftAngleDeg: undefined }) }} onChange={(draftAngleDeg) => onUpdateFace(faceIndex, { draftAngleDeg })} />
-      <SliderField id="face-scale" label="Scale" value={resolved.scale} min={0.25} max={1.2} step={0.02} override={{ isOverridden: ov?.scale !== undefined, onReset: () => onUpdateFace(faceIndex, { scale: undefined }) }} onChange={(scale) => onUpdateFace(faceIndex, { scale })} />
-      <SliderField id="face-offx" label="Offset X" unit="mm" value={resolved.offsetXMm} min={-5} max={5} step={0.05} override={{ isOverridden: ov?.offsetXMm !== undefined, onReset: () => onUpdateFace(faceIndex, { offsetXMm: undefined }) }} onChange={(offsetXMm) => onUpdateFace(faceIndex, { offsetXMm })} />
-      <SliderField id="face-offy" label="Offset Y" unit="mm" value={resolved.offsetYMm} min={-5} max={5} step={0.05} override={{ isOverridden: ov?.offsetYMm !== undefined, onReset: () => onUpdateFace(faceIndex, { offsetYMm: undefined }) }} onChange={(offsetYMm) => onUpdateFace(faceIndex, { offsetYMm })} />
-      <SliderField id="face-rot" label="Rotation" unit="°" value={resolved.rotationDeg} min={-180} max={180} step={1} override={{ isOverridden: ov?.rotationDeg !== undefined, onReset: () => onUpdateFace(faceIndex, { rotationDeg: undefined }) }} onChange={(rotationDeg) => onUpdateFace(faceIndex, { rotationDeg })} />
-      <SliderField id="face-spacing" label="Letter Spacing" unit="em" value={resolved.letterSpacingEm} min={-0.1} max={0.3} step={0.01} override={{ isOverridden: ov?.letterSpacingEm !== undefined, onReset: () => onUpdateFace(faceIndex, { letterSpacingEm: undefined }) }} onChange={(letterSpacingEm) => onUpdateFace(faceIndex, { letterSpacingEm })} />
+      <SliderField id="face-depth" label="Depth" unit="mm" value={resolved.depthMm} min={0.1} max={2.0} step={0.05} override={{ isOverridden: ov?.depthMm !== undefined, onReset: () => onUpdateFace(faceIndex, { depthMm: undefined }) }} onChange={(depthMm) => onUpdateFace(faceIndex, { depthMm }, `face:${die.id}:${faceIndex}:depth`)} />
+      <SliderField id="face-draft" label="Draft Angle" unit="°" value={resolved.draftAngleDeg} min={0} max={30} step={0.5} override={{ isOverridden: ov?.draftAngleDeg !== undefined, onReset: () => onUpdateFace(faceIndex, { draftAngleDeg: undefined }) }} onChange={(draftAngleDeg) => onUpdateFace(faceIndex, { draftAngleDeg }, `face:${die.id}:${faceIndex}:draft`)} />
+      <SliderField id="face-scale" label="Scale" value={resolved.scale} min={0.25} max={1.2} step={0.02} override={{ isOverridden: ov?.scale !== undefined, onReset: () => onUpdateFace(faceIndex, { scale: undefined }) }} onChange={(scale) => onUpdateFace(faceIndex, { scale }, `face:${die.id}:${faceIndex}:scale`)} />
+      <SliderField id="face-offx" label="Offset X" unit="mm" value={resolved.offsetXMm} min={-5} max={5} step={0.05} override={{ isOverridden: ov?.offsetXMm !== undefined, onReset: () => onUpdateFace(faceIndex, { offsetXMm: undefined }) }} onChange={(offsetXMm) => onUpdateFace(faceIndex, { offsetXMm }, `face:${die.id}:${faceIndex}:offsetX`)} />
+      <SliderField id="face-offy" label="Offset Y" unit="mm" value={resolved.offsetYMm} min={-5} max={5} step={0.05} override={{ isOverridden: ov?.offsetYMm !== undefined, onReset: () => onUpdateFace(faceIndex, { offsetYMm: undefined }) }} onChange={(offsetYMm) => onUpdateFace(faceIndex, { offsetYMm }, `face:${die.id}:${faceIndex}:offsetY`)} />
+      <SliderField id="face-rot" label="Rotation" unit="°" value={resolved.rotationDeg} min={-180} max={180} step={1} override={{ isOverridden: ov?.rotationDeg !== undefined, onReset: () => onUpdateFace(faceIndex, { rotationDeg: undefined }) }} onChange={(rotationDeg) => onUpdateFace(faceIndex, { rotationDeg }, `face:${die.id}:${faceIndex}:rotation`)} />
+      <SliderField id="face-spacing" label="Letter Spacing" unit="em" value={resolved.letterSpacingEm} min={-0.1} max={0.3} step={0.01} override={{ isOverridden: ov?.letterSpacingEm !== undefined, onReset: () => onUpdateFace(faceIndex, { letterSpacingEm: undefined }) }} onChange={(letterSpacingEm) => onUpdateFace(faceIndex, { letterSpacingEm }, `face:${die.id}:${faceIndex}:letterSpacing`)} />
 
       <SelectField
         id="face-ind-69"

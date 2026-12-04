@@ -56,9 +56,9 @@ export function useProjectController() {
     return () => { active = false; };
   }, [session]);
 
-  const commitProject = useCallback((next: DiceProject) => {
+  const commitProject = useCallback((next: DiceProject, coalesceKey?: string) => {
     userEditedRef.current = true;
-    setHistory((prev) => prev.push(next));
+    setHistory((prev) => prev.push(next, coalesceKey));
   }, []);
 
   const replaceProject = useCallback((next: DiceProject) => {

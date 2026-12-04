@@ -11,7 +11,7 @@ import { FontSelectField, SelectField, SliderField } from './FieldControls';
 export interface DieInspectorProps {
   readonly project: DiceProject;
   readonly die: DieConfig;
-  readonly onUpdateDie: (patch: DiePatch) => void;
+  readonly onUpdateDie: (patch: DiePatch, coalesceKey?: string) => void;
 }
 
 const INDICATOR_STYLE_OPTIONS = [
@@ -36,7 +36,7 @@ export function DieInspector({ project, die, onUpdateDie }: DieInspectorProps) {
   const ov = die.styleOverrides;
   const pointCut = resolved.pointCut;
 
-  const updatePointCut = (kind: 'none' | 'flat', scope?: 'all' | 'acute-tips-only', cutDepthMm?: number) => {
+  const updatePointCut = (kind: 'none' | 'flat', scope?: 'all' | 'acute-tips-only', cutDepthMm?: number, coalesceKey?: string) => {
     if (kind === 'none') {
       onUpdateDie({ styleOverrides: { pointCut: { kind: 'none' } } });
       return;
@@ -47,7 +47,7 @@ export function DieInspector({ project, die, onUpdateDie }: DieInspectorProps) {
       scope: scope ?? prev?.scope ?? 'acute-tips-only',
       cutDepthMm: cutDepthMm ?? prev?.cutDepthMm ?? 0.6,
     };
-    onUpdateDie({ styleOverrides: { pointCut: next } });
+    onUpdateDie({ styleOverrides: { pointCut: next } }, coalesceKey);
   };
 
   return (
@@ -60,10 +60,10 @@ export function DieInspector({ project, die, onUpdateDie }: DieInspectorProps) {
           className="input"
           type="text"
           value={die.label}
-          onChange={(e) => onUpdateDie({ label: e.target.value })}
+          onChange={(e) => onUpdateDie({ label: e.target.value }, `die:${die.id}:label`)}
         />
       </div>
-      <SliderField id="die-size" label="Size" unit="mm" value={die.sizeMm} min={8} max={45} step={0.5} onChange={(sizeMm) => onUpdateDie({ sizeMm })} />
+      <SliderField id="die-size" label="Size" unit="mm" value={die.sizeMm} min={8} max={45} step={0.5} onChange={(sizeMm) => onUpdateDie({ sizeMm }, `die:${die.id}:size`)} />
       <SelectField
         id="die-layout"
         label="Layout Preset"
@@ -81,7 +81,7 @@ export function DieInspector({ project, die, onUpdateDie }: DieInspectorProps) {
           min={spec.min}
           max={spec.max}
           step={spec.step}
-          onChange={(v) => onUpdateDie({ shapeParams: { ...die.shapeParams, [spec.key]: v } })}
+          onChange={(v) => onUpdateDie({ shapeParams: { ...die.shapeParams, [spec.key]: v } }, `die:${die.id}:param:${spec.key}`)}
         />
       ))}
 
@@ -103,7 +103,7 @@ export function DieInspector({ project, die, onUpdateDie }: DieInspectorProps) {
         max={2.0}
         step={0.05}
         override={{ isOverridden: ov.engravingDepthMm !== undefined, onReset: () => onUpdateDie({ styleOverrides: { engravingDepthMm: undefined } }) }}
-        onChange={(engravingDepthMm) => onUpdateDie({ styleOverrides: { engravingDepthMm } })}
+        onChange={(engravingDepthMm) => onUpdateDie({ styleOverrides: { engravingDepthMm } }, `die:${die.id}:depth`)}
       />
       <SliderField
         id="die-draft"
@@ -114,7 +114,7 @@ export function DieInspector({ project, die, onUpdateDie }: DieInspectorProps) {
         max={30}
         step={0.5}
         override={{ isOverridden: ov.draftAngleDeg !== undefined, onReset: () => onUpdateDie({ styleOverrides: { draftAngleDeg: undefined } }) }}
-        onChange={(draftAngleDeg) => onUpdateDie({ styleOverrides: { draftAngleDeg } })}
+        onChange={(draftAngleDeg) => onUpdateDie({ styleOverrides: { draftAngleDeg } }, `die:${die.id}:draft`)}
       />
       <SliderField
         id="die-scale"
@@ -124,7 +124,7 @@ export function DieInspector({ project, die, onUpdateDie }: DieInspectorProps) {
         max={1.0}
         step={0.02}
         override={{ isOverridden: ov.fontScale !== undefined, onReset: () => onUpdateDie({ styleOverrides: { fontScale: undefined } }) }}
-        onChange={(fontScale) => onUpdateDie({ styleOverrides: { fontScale } })}
+        onChange={(fontScale) => onUpdateDie({ styleOverrides: { fontScale } }, `die:${die.id}:scale`)}
       />
       <SelectField
         id="die-ind-style"
@@ -159,7 +159,7 @@ export function DieInspector({ project, die, onUpdateDie }: DieInspectorProps) {
             min={0.1}
             max={2.0}
             step={0.05}
-            onChange={(depth) => updatePointCut('flat', undefined, depth)}
+            onChange={(depth) => updatePointCut('flat', undefined, depth, `die:${die.id}:pcDepth`)}
           />
         </>
       )}
