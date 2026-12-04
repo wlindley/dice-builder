@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addEmbeddedSvgAsset,
   createDieConfig,
   createSingleDieProject,
   createStandardSetProject,
@@ -70,6 +71,39 @@ describe('faceSummary', () => {
     project = updateFaceOverride(project, 'd6-cube', 0, { content: { kind: 'text', value: '   ' } });
     const faces = getDieFaceDescriptors(project, 'd6-cube');
     expect(faces.map((f) => f.displayLabel)).toEqual(['2', '3', '4', '5', '6', 'Text']);
+  });
+
+  it('displays symbol displayName and SVG asset name while keeping numeric sorting intact', () => {
+    const added = addEmbeddedSvgAsset(
+      createSingleDieProject('d6-cube'),
+      { name: 'Dragon Crest', sourceXml: '<svg viewBox="0 0 10 10"><rect width="8" height="8"/></svg>' },
+      'crest',
+    );
+    let project = updateFaceOverride(added.project, 'd6-cube', 0, {
+      content: { kind: 'symbol', symbolId: 'star' },
+    });
+    project = updateFaceOverride(project, 'd6-cube', 1, {
+      content: { kind: 'symbol', symbolId: 'pips-6' },
+    });
+    project = updateFaceOverride(project, 'd6-cube', 2, {
+      content: { kind: 'svg', assetId: 'crest' },
+    });
+    project = updateFaceOverride(project, 'd6-cube', 3, {
+      content: { kind: 'svg', assetId: 'missing-svg' },
+    });
+    project = updateFaceOverride(project, 'd6-cube', 4, {
+      content: { kind: 'symbol', symbolId: 'unknown-sym' },
+    });
+
+    const faces = getDieFaceDescriptors(project, 'd6-cube');
+    expect(faces.map((f) => f.displayLabel)).toEqual([
+      '6',
+      'Dragon Crest',
+      'Pips 6',
+      'Star',
+      'SVG',
+      'unknown-sym',
+    ]);
   });
 
   it('generates unique die ids when adding duplicate shapes', () => {

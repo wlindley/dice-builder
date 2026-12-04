@@ -1,5 +1,6 @@
-import { type DiceProject, resolveDieConfig } from '../project';
+import { type DiceProject, type FaceContent, resolveDieConfig } from '../project';
 import { type ShapeId, type ShapeRegistry, defaultShapeRegistry } from '../shapes';
+import { findBuiltinSymbol } from '../vector';
 
 export interface DieFaceDescriptor {
   readonly faceIndex: number;
@@ -48,6 +49,35 @@ function compareDescriptors(
   return labelCmp !== 0 ? labelCmp : a.descriptor.faceIndex - b.descriptor.faceIndex;
 }
 
+function resolveSymbolLabel(symbolId: string): string {
+  try {
+    return findBuiltinSymbol(symbolId).displayName;
+  } catch {
+    return symbolId;
+  }
+}
+
+type LabelResolver = (content: FaceContent, defaultText: string, project: DiceProject) => string;
+
+const DISPLAY_LABEL_RESOLVERS: Readonly<Record<FaceContent['kind'], LabelResolver>> = {
+  number: (_content, defaultText) => defaultText,
+  blank: () => 'Blank',
+  text: (content, defaultText) => (content.kind === 'text' ? content.value.trim() || 'Text' : defaultText),
+  symbol: (content, defaultText) =>
+    content.kind === 'symbol' ? resolveSymbolLabel(content.symbolId) : defaultText,
+  svg: (content, defaultText, project) =>
+    content.kind === 'svg' ? (project.assets.svgs[content.assetId]?.name.trim() || 'SVG') : defaultText,
+};
+
+function resolveDisplayLabel(
+  content: FaceContent | undefined,
+  defaultText: string,
+  project: DiceProject,
+): string {
+  if (!content) return defaultText;
+  return DISPLAY_LABEL_RESOLVERS[content.kind](content, defaultText, project);
+}
+
 /** Builds numerically sorted display descriptors for every face of a die. */
 export function getDieFaceDescriptors(
   project: DiceProject,
@@ -67,12 +97,7 @@ export function getDieFaceDescriptors(
     const override = die.faces[String(face.faceIndex)];
     const hasOverride = override !== undefined && Object.keys(override).length > 0;
     const isBlank = override?.content?.kind === 'blank';
-    let displayLabel = defaultText;
-    if (isBlank) {
-      displayLabel = 'Blank';
-    } else if (override?.content?.kind === 'text') {
-      displayLabel = override.content.value.trim() || 'Text';
-    }
+    const displayLabel = resolveDisplayLabel(override?.content, defaultText, project);
     const descriptor: DieFaceDescriptor = {
       faceIndex: face.faceIndex,
       defaultText,
