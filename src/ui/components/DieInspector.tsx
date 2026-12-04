@@ -1,9 +1,10 @@
 import { type DieConfig, type DiePatch, type DiceProject, resolveDieConfig } from '../../project';
-import { type PointCutConfig, defaultShapeRegistry } from '../../shapes';
+import { defaultShapeRegistry } from '../../shapes';
 import type { IndicatorStyle } from '../../vector';
 import { DiePositionControls } from './DiePositionControls';
 import { EdgeProfileControls, FinSupportControls } from './EdgeAndMasterControls';
 import { FontSelectField, SelectField, SliderField } from './FieldControls';
+import { PointCutControls } from './PointCutControls';
 
 export interface DieInspectorProps {
   readonly project: DiceProject;
@@ -17,36 +18,12 @@ const INDICATOR_STYLE_OPTIONS = [
   { value: 'underline', label: 'Underline' },
 ] as const;
 
-const POINT_CUT_KIND_OPTIONS = [
-  { value: 'none', label: 'None' },
-  { value: 'flat', label: 'Flat' },
-] as const;
-
-const POINT_CUT_SCOPE_OPTIONS = [
-  { value: 'acute-tips-only', label: 'Acute tips only' },
-  { value: 'all', label: 'All vertices' },
-] as const;
-
 export function DieInspector({ project, die, onUpdateDie }: DieInspectorProps) {
   const shape = defaultShapeRegistry.byId(die.shapeId);
   const resolved = resolveDieConfig(project, die.id);
+  const spec = shape.build(resolved.effectiveSizeMm, resolved.shapeParams, die.layoutPresetId);
   const ov = die.styleOverrides;
-  const pointCut = resolved.pointCut;
   const keyPrefix = `die:${die.id}`;
-
-  const updatePointCut = (kind: 'none' | 'flat', scope?: 'all' | 'acute-tips-only', cutDepthMm?: number, coalesceKey?: string) => {
-    if (kind === 'none') {
-      onUpdateDie({ styleOverrides: { pointCut: { kind: 'none' } } });
-      return;
-    }
-    const prev = pointCut.kind === 'flat' ? pointCut : undefined;
-    const next: PointCutConfig = {
-      kind: 'flat',
-      scope: scope ?? prev?.scope ?? 'acute-tips-only',
-      cutDepthMm: cutDepthMm ?? prev?.cutDepthMm ?? 0.6,
-    };
-    onUpdateDie({ styleOverrides: { pointCut: next } }, coalesceKey);
-  };
 
   return (
     <>
@@ -57,17 +34,17 @@ export function DieInspector({ project, die, onUpdateDie }: DieInspectorProps) {
       </div>
       <SliderField id="die-size" label="Size" unit="mm" value={die.sizeMm} min={8} max={45} step={0.5} onChange={(sizeMm) => onUpdateDie({ sizeMm }, `${keyPrefix}:size`)} />
       <SelectField id="die-layout" label="Layout Preset" value={die.layoutPresetId} options={shape.layoutPresets.map((p) => ({ value: p.id, label: p.label }))} onChange={(layoutPresetId) => onUpdateDie({ layoutPresetId })} />
-      {shape.parameterSpecs.map((spec) => (
+      {shape.parameterSpecs.map((paramSpec) => (
         <SliderField
-          key={spec.key}
-          id={`die-param-${spec.key}`}
-          label={spec.label}
-          unit={spec.unit || undefined}
-          value={resolved.shapeParams[spec.key] ?? spec.defaultValue}
-          min={spec.min}
-          max={spec.max}
-          step={spec.step}
-          onChange={(v) => onUpdateDie({ shapeParams: { ...die.shapeParams, [spec.key]: v } }, `${keyPrefix}:param:${spec.key}`)}
+          key={paramSpec.key}
+          id={`die-param-${paramSpec.key}`}
+          label={paramSpec.label}
+          unit={paramSpec.unit || undefined}
+          value={resolved.shapeParams[paramSpec.key] ?? paramSpec.defaultValue}
+          min={paramSpec.min}
+          max={paramSpec.max}
+          step={paramSpec.step}
+          onChange={(v) => onUpdateDie({ shapeParams: { ...die.shapeParams, [paramSpec.key]: v } }, `${keyPrefix}:param:${paramSpec.key}`)}
         />
       ))}
 
@@ -109,17 +86,14 @@ export function DieInspector({ project, die, onUpdateDie }: DieInspectorProps) {
         override={{ isOverridden: ov.edgeProfile !== undefined, onReset: () => onUpdateDie({ styleOverrides: { edgeProfile: undefined } }) }}
         onChange={(edgeProfile, key) => onUpdateDie({ styleOverrides: { edgeProfile } }, key)}
       />
-      <SelectField
-        id="die-pc-kind" label="Point Cutting" value={pointCut.kind} options={POINT_CUT_KIND_OPTIONS}
+      <PointCutControls
+        idPrefix="die"
+        pointCut={resolved.pointCut}
+        coalescePrefix={keyPrefix}
+        spec={spec}
         override={{ isOverridden: ov.pointCut !== undefined, onReset: () => onUpdateDie({ styleOverrides: { pointCut: undefined } }) }}
-        onChange={(v) => updatePointCut(v as 'none' | 'flat')}
+        onChange={(pointCut, key) => onUpdateDie({ styleOverrides: { pointCut } }, key)}
       />
-      {pointCut.kind === 'flat' && (
-        <>
-          <SelectField id="die-pc-scope" label="Point Cut Scope" value={pointCut.scope} options={POINT_CUT_SCOPE_OPTIONS} onChange={(v) => updatePointCut('flat', v as 'all' | 'acute-tips-only')} />
-          <SliderField id="die-pc-depth" label="Cut Depth" unit="mm" value={pointCut.cutDepthMm} min={0.1} max={2.0} step={0.05} onChange={(depth) => updatePointCut('flat', undefined, depth, `${keyPrefix}:pcDepth`)} />
-        </>
-      )}
       <FinSupportControls
         idPrefix="die"
         finSupports={resolved.finSupports}

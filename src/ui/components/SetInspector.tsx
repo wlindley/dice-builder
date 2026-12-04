@@ -1,15 +1,17 @@
 import type { DefaultsPatch, EmbeddedFontAsset, StyleConfig } from '../../project';
-import type { PointCutConfig } from '../../shapes';
 import type { IndicatorPlacement, IndicatorStyle } from '../../vector';
 import { computeSnugBlankWallMm, evaluateBlankClearance } from '../blankClearance';
 import { EdgeProfileControls, FinSupportControls } from './EdgeAndMasterControls';
 import { CheckboxField, FontSelectField, SelectField, SliderField } from './FieldControls';
 import { FontUploadControl } from './FontUploadControl';
+import { PointCutControls } from './PointCutControls';
 
 export interface SetInspectorProps {
   readonly defaults: StyleConfig;
   readonly embeddedFonts: Readonly<Record<string, EmbeddedFontAsset>>;
   readonly maxEngravingDepthMm?: number;
+  readonly previewMode?: 'master' | 'blank';
+  readonly onToggleBlankPreview?: () => void;
   readonly onUpdateDefaults: (patch: DefaultsPatch, coalesceKey?: string) => void;
   readonly onUploadFont: (asset: EmbeddedFontAsset) => void;
 }
@@ -25,20 +27,12 @@ const INDICATOR_PLACEMENT_OPTIONS = [
   { value: 'bottom-right', label: 'Bottom-Right' },
 ] as const;
 
-const POINT_CUT_KIND_OPTIONS = [
-  { value: 'none', label: 'None' },
-  { value: 'flat', label: 'Flat' },
-] as const;
-
-const POINT_CUT_SCOPE_OPTIONS = [
-  { value: 'acute-tips-only', label: 'Acute tips only' },
-  { value: 'all', label: 'All vertices' },
-] as const;
-
 export function SetInspector({
   defaults,
   embeddedFonts,
   maxEngravingDepthMm,
+  previewMode = 'master',
+  onToggleBlankPreview,
   onUpdateDefaults,
   onUploadFont,
 }: SetInspectorProps) {
@@ -46,25 +40,6 @@ export function SetInspector({
   const effectiveDepth = maxEngravingDepthMm ?? defaults.engravingDepthMm;
   const clearance = evaluateBlankClearance(defaults.blankWallThicknessMm, effectiveDepth);
   const snugWallMm = computeSnugBlankWallMm(effectiveDepth);
-
-  const updatePointCut = (
-    kind: 'none' | 'flat',
-    scope?: 'all' | 'acute-tips-only',
-    cutDepthMm?: number,
-    coalesceKey?: string,
-  ) => {
-    if (kind === 'none') {
-      onUpdateDefaults({ pointCut: { kind: 'none' } });
-      return;
-    }
-    const prev = pointCut.kind === 'flat' ? pointCut : undefined;
-    const next: PointCutConfig = {
-      kind: 'flat',
-      scope: scope ?? prev?.scope ?? 'acute-tips-only',
-      cutDepthMm: cutDepthMm ?? prev?.cutDepthMm ?? 0.6,
-    };
-    onUpdateDefaults({ pointCut: next }, coalesceKey);
-  };
 
   return (
     <>
@@ -90,22 +65,23 @@ export function SetInspector({
       <hr className="divider" />
       <h2 className="section-head">Edges &amp; Point Cutting</h2>
       <EdgeProfileControls idPrefix="set" edgeProfile={defaults.edgeProfile} coalescePrefix="set" onChange={(edgeProfile, key) => onUpdateDefaults({ edgeProfile }, key)} />
-      <SelectField id="set-pc-kind" label="Point Cutting" value={pointCut.kind} options={POINT_CUT_KIND_OPTIONS} onChange={(v) => updatePointCut(v as 'none' | 'flat')} />
-      {pointCut.kind === 'flat' && (
-        <>
-          <SelectField id="set-pc-scope" label="Scope" value={pointCut.scope} options={POINT_CUT_SCOPE_OPTIONS} onChange={(v) => updatePointCut('flat', v as 'all' | 'acute-tips-only')} />
-          <SliderField id="set-pc-depth" label="Cut Depth" unit="mm" value={pointCut.cutDepthMm} min={0.1} max={2.0} step={0.05} onChange={(depth) => updatePointCut('flat', undefined, depth, 'set:pcDepth')} />
-        </>
-      )}
+      <PointCutControls idPrefix="set" pointCut={pointCut} coalescePrefix="set" onChange={(nextPointCut, key) => onUpdateDefaults({ pointCut: nextPointCut }, key)} />
 
       <hr className="divider" />
       <h2 className="section-head">Resin Master &amp; Blanks</h2>
       <SliderField id="set-blank-wall" label="Blank Wall Thickness" unit="mm" value={defaults.blankWallThicknessMm} min={0.2} max={4.0} step={0.05} onChange={(blankWallThicknessMm) => onUpdateDefaults({ blankWallThicknessMm }, 'set:blankWall')} />
-      <div className="blank-clearance-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '11px' }}>
+      <div className="blank-clearance-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '11px', flexWrap: 'wrap' }}>
         <span style={{ color: clearance.color }}>{clearance.label}</span>
-        <button type="button" className="btn btn-xs" onClick={() => onUpdateDefaults({ blankWallThicknessMm: snugWallMm })}>
-          Fit Snug (+0.2 mm)
-        </button>
+        <div className="inline-actions">
+          <button type="button" className="btn btn-xs" onClick={() => onUpdateDefaults({ blankWallThicknessMm: snugWallMm })}>
+            Fit Snug (+0.2 mm)
+          </button>
+          {onToggleBlankPreview && (
+            <button type="button" className="btn btn-xs" onClick={onToggleBlankPreview}>
+              {previewMode === 'blank' ? 'View Master' : 'Preview Blank'}
+            </button>
+          )}
+        </div>
       </div>
       <FinSupportControls idPrefix="set" finSupports={defaults.finSupports} coalescePrefix="set" onUpdate={(finSupports, key) => onUpdateDefaults({ finSupports }, key)} />
 
