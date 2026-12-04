@@ -7,6 +7,7 @@ import {
   createViewportSceneRig,
   updateCameraKeyLight,
   updateDiePreviewMesh,
+  updateXrayPreviewMeshes,
 } from './sceneBuilder';
 
 describe('sceneBuilder', () => {
@@ -107,5 +108,66 @@ describe('sceneBuilder', () => {
     expect(rig.dieMesh.material.color.getHex()).toBe(0xffffff);
     expect(rig.dieMesh.geometry.getAttribute('color')).toBeDefined();
     rig.dieMesh.geometry.dispose();
+  });
+
+  it('creates hidden warm amber-gold blankMesh and toggles X-Ray shell/blank rendering', () => {
+    const rig = createViewportSceneRig(1);
+    expect(rig.blankMesh.name).toBe('blank-xray-mesh');
+    expect(rig.blankMesh.visible).toBe(false);
+    expect(rig.blankMesh.castShadow).toBe(false);
+    expect(rig.blankMesh.receiveShadow).toBe(true);
+    expect(rig.blankMesh.material.color.getHex()).toBe(0xeab308);
+    expect(rig.blankMesh.material.roughness).toBeCloseTo(0.72, 5);
+    expect(rig.blankMesh.material.metalness).toBeCloseTo(0.0, 5);
+
+    const spec = new D6CubeShape().build(16);
+    const makeResult = (dieId: string, z: number) => ({
+      dieId,
+      spec,
+      mesh: {
+        positions: new Float32Array([-1, -1, z, 1, -1, z, 0, 1, z]),
+        indices: new Uint32Array([0, 1, 2]),
+        triangleCount: 1,
+        volumeMm3: 1,
+        bounds: new BoundingBox3D(new Vec3(-1, -1, z), new Vec3(1, 1, z)),
+      },
+      validation: { isManifold: true, statusCode: 0, triangleCount: 1, volumeMm3: 1, errors: [] },
+    });
+    const master = makeResult('d6', 8);
+    const blank = makeResult('d6', 6.5);
+
+    updateXrayPreviewMeshes(rig, master, blank, undefined, 'xray', false);
+    expect(rig.dieMesh.visible).toBe(true);
+    expect(rig.dieMesh.material.transparent).toBe(true);
+    expect(rig.dieMesh.material.opacity).toBeCloseTo(0.3, 5);
+    expect(rig.dieMesh.material.depthWrite).toBe(false);
+    expect(rig.dieMesh.material.vertexColors).toBe(true);
+    expect(rig.dieMesh.renderOrder).toBe(2);
+    expect(rig.dieMesh.rotation.x).toBe(0);
+    expect(rig.blankMesh.visible).toBe(true);
+    expect(rig.blankMesh.renderOrder).toBe(1);
+    expect(rig.blankMesh.rotation.x).toBe(0);
+
+    updateXrayPreviewMeshes(rig, master, blank, undefined, 'xray', true);
+    expect(rig.dieMesh.rotation.x).toBeCloseTo(-Math.PI / 2, 6);
+    expect(rig.blankMesh.rotation.x).toBeCloseTo(-Math.PI / 2, 6);
+    expect(rig.dieMesh.material.vertexColors).toBe(false);
+
+    updateXrayPreviewMeshes(rig, master, null, undefined, 'xray', false);
+    expect(rig.blankMesh.visible).toBe(false);
+
+    updateXrayPreviewMeshes(rig, master, blank, undefined, 'master', false);
+    expect(rig.blankMesh.visible).toBe(false);
+    expect(rig.dieMesh.material.transparent).toBe(false);
+    expect(rig.dieMesh.material.opacity).toBe(1);
+    expect(rig.dieMesh.material.depthWrite).toBe(true);
+    expect(rig.dieMesh.renderOrder).toBe(0);
+
+    updateXrayPreviewMeshes(rig, null, blank, undefined, 'xray', false);
+    expect(rig.dieMesh.visible).toBe(false);
+    expect(rig.blankMesh.visible).toBe(false);
+
+    rig.dieMesh.geometry.dispose();
+    rig.blankMesh.geometry.dispose();
   });
 });
