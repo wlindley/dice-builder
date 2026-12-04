@@ -2,6 +2,7 @@ import type { Manifold, ManifoldToplevel, Mat4 } from 'manifold-3d';
 import type { FaceFrame } from '../math';
 import {
   type DiceProject,
+  type FaceContent,
   type ResolvedFaceConfig,
   resolveFaceConfig,
 } from '../project';
@@ -11,6 +12,11 @@ import type {
   PolyhedronSpec,
   ShapeRegistry,
 } from '../shapes';
+import {
+  type VectorArtwork2D,
+  buildBuiltinSymbolArtwork,
+  parseSvgToArtwork,
+} from '../vector';
 import { buildEngravingCutter } from './engravingBuilder';
 import type { DieBuildOptions, FontResolver } from './types';
 
@@ -43,6 +49,58 @@ export function composeSlotTransform(
   ];
 }
 
+interface ArtworkContext {
+  readonly project: DiceProject;
+  readonly faceConfig: ResolvedFaceConfig;
+  readonly targetHeightMm: number;
+  readonly resolveFont: FontResolver;
+  readonly options: DieBuildOptions;
+}
+
+type FaceArtworkBuilder = (ctx: ArtworkContext) => VectorArtwork2D | null;
+
+function buildTextArtwork(ctx: ArtworkContext): VectorArtwork2D {
+  const { faceConfig, targetHeightMm, resolveFont, options } = ctx;
+  const font = resolveFont(faceConfig.fontRef);
+  return font.buildTextArtwork({
+    text: faceConfig.text,
+    targetHeightMm,
+    letterSpacingEm: faceConfig.letterSpacingEm,
+    twoDigitScale: faceConfig.twoDigitScale,
+    indicator: faceConfig.indicator69,
+    showIndicator: faceConfig.showIndicator69,
+    quality: options.quality,
+  });
+}
+
+function buildSymbolArtwork(ctx: ArtworkContext): VectorArtwork2D {
+  const { content } = ctx.faceConfig;
+  if (content.kind !== 'symbol') {
+    throw new Error(`Expected symbol content, got "${content.kind}"`);
+  }
+  return buildBuiltinSymbolArtwork(content.symbolId, ctx.targetHeightMm, ctx.options.quality);
+}
+
+function buildSvgArtwork(ctx: ArtworkContext): VectorArtwork2D {
+  const { content, faceIndex } = ctx.faceConfig;
+  if (content.kind !== 'svg') {
+    throw new Error(`Expected svg content, got "${content.kind}"`);
+  }
+  const asset = ctx.project.assets.svgs[content.assetId];
+  if (!asset) {
+    throw new Error(`Missing embedded SVG asset "${content.assetId}" for face ${faceIndex}`);
+  }
+  return parseSvgToArtwork(asset.sourceXml, ctx.targetHeightMm, ctx.options.quality);
+}
+
+const ARTWORK_BUILDERS: Readonly<Record<FaceContent['kind'], FaceArtworkBuilder>> = {
+  blank: () => null,
+  number: buildTextArtwork,
+  text: buildTextArtwork,
+  symbol: buildSymbolArtwork,
+  svg: buildSvgArtwork,
+};
+
 function buildSlotCutter(
   wasm: ManifoldToplevel,
   project: DiceProject,
@@ -54,16 +112,17 @@ function buildSlotCutter(
   registry: ShapeRegistry,
 ): Manifold | null {
   const faceConfig = resolveFaceConfig(project, dieId, faceSpec.faceIndex, slot.defaultValue, registry);
-  const font = resolveFont(faceConfig.fontRef);
-  const artwork = font.buildTextArtwork({
-    text: faceConfig.text,
-    targetHeightMm: slot.maxRadiusMm * 2 * faceConfig.scale,
-    letterSpacingEm: faceConfig.letterSpacingEm,
-    twoDigitScale: faceConfig.twoDigitScale,
-    indicator: faceConfig.indicator69,
-    showIndicator: faceConfig.showIndicator69,
-    quality: options.quality,
+  const targetHeightMm = slot.maxRadiusMm * 2 * faceConfig.scale;
+  const artwork = ARTWORK_BUILDERS[faceConfig.content.kind]({
+    project,
+    faceConfig,
+    targetHeightMm,
+    resolveFont,
+    options,
   });
+  if (!artwork) {
+    return null;
+  }
   const localCutter = buildEngravingCutter(
     wasm,
     artwork,
