@@ -21,10 +21,12 @@ export interface MeshValidationReport {
   readonly errors: readonly string[];
 }
 
-/** Build options controlling curve tessellation and output coordinate frame. */
+/** Build options controlling curve tessellation, mode, supports, and coordinate frame. */
 export interface DieBuildOptions {
   readonly quality: CurveQuality;
   readonly orientation?: 'canonical' | 'print';
+  readonly mode?: 'master' | 'blank';
+  readonly includeFinSupports?: boolean;
 }
 
 /** Complete output produced by building a single die from a DiceProject. */
