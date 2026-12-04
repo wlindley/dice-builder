@@ -3,7 +3,7 @@ import { D6CubeShape } from './platonic';
 import { ShapeRegistry, defaultShapeRegistry } from './registry';
 
 describe('ShapeRegistry', () => {
-  it('registers all 7 standard die shapes in canonical order', () => {
+  it('registers all 7 standard and 5 variant die shapes in canonical order', () => {
     expect(defaultShapeRegistry.ids).toEqual([
       'd4-tetra',
       'd6-cube',
@@ -12,8 +12,13 @@ describe('ShapeRegistry', () => {
       'd100-trap',
       'd12-dodeca',
       'd20-icosa',
+      'd4-crystal',
+      'd3-crystal',
+      'd4-shard',
+      'd12-rhombic',
+      'd2-coin',
     ]);
-    expect(defaultShapeRegistry.all).toHaveLength(7);
+    expect(defaultShapeRegistry.all).toHaveLength(12);
   });
 
   it('retrieves each shape by id and builds valid specs at defaultSizeMm', () => {

@@ -1,5 +1,9 @@
+import { D3CrystalShape, D4CrystalShape } from './crystalPrism';
+import { D2CoinShape } from './d2Coin';
+import { D4ShardShape } from './d4Shard';
 import { D4TetraShape } from './d4Tetra';
 import { D10TrapShape, D100TrapShape } from './d10Trap';
+import { D12RhombicShape } from './d12Rhombic';
 import {
   D6CubeShape,
   D8OctaShape,
@@ -42,7 +46,7 @@ export class ShapeRegistry {
   }
 }
 
-/** Default Milestone 1 registry containing all 7 standard polyhedral dice. */
+/** Default registry containing all 7 standard and 5 variant die shapes. */
 export const defaultShapeRegistry = new ShapeRegistry([
   new D4TetraShape(),
   new D6CubeShape(),
@@ -51,4 +55,9 @@ export const defaultShapeRegistry = new ShapeRegistry([
   new D100TrapShape(),
   new D12DodecaShape(),
   new D20IcosaShape(),
+  new D4CrystalShape(),
+  new D3CrystalShape(),
+  new D4ShardShape(),
+  new D12RhombicShape(),
+  new D2CoinShape(),
 ]);

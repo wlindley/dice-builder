@@ -6,7 +6,7 @@ Layer 1 parametric polyhedral die geometry and face-layout specifications depend
 
 Import all public types, shapes, and the registry from `./shapes`:
 
-- **Registry (`registry.ts`)**: `defaultShapeRegistry` (`ShapeRegistry` with `all`, `ids`, `byId(id)`) provides the 7 standard polyhedral dice:
+- **Registry (`registry.ts`)**: `defaultShapeRegistry` (`ShapeRegistry` with `all`, `ids`, `byId(id)`) provides the 7 standard and 5 variant polyhedral dice:
   - `'d4-tetra'` (`D4TetraShape`): 4-sided tetrahedron (`defaultSizeMm: 20` vertex-to-face height), `'top-read'` and `'bottom-read'` 3-slot presets.
   - `'d6-cube'` (`D6CubeShape`): 6-sided cube (`defaultSizeMm: 16` face-to-face), opposite faces sum to `7`.
   - `'d8-octa'` (`D8OctaShape`): 8-sided octahedron (`defaultSizeMm: 16` face-to-face), opposite faces sum to `9`.
@@ -14,8 +14,13 @@ Import all public types, shapes, and the registry from `./shapes`:
   - `'d100-trap'` (`D100TrapShape`): 10-sided percentile die (`'00'..'90'`, opposite sum `90`) sharing exact trapezohedron geometry.
   - `'d12-dodeca'` (`D12DodecaShape`): 12-sided dodecahedron (`defaultSizeMm: 18` face-to-face), opposite faces sum to `13`.
   - `'d20-icosa'` (`D20IcosaShape`): 20-sided icosahedron (`defaultSizeMm: 20` face-to-face), `'standard'` (opposite sum `21`, `20` adjacent to `2, 8, 14`) and `'spindown'` (sequential edge-adjacent `20..1`).
-- **Builder (`polyhedronBuilder.ts`)**: `buildPolyhedronSpec(input)` constructs a validated `PolyhedronSpec` (`halfSpaces`, `vertices`, `faces`, `bounds3D`, `printOrientation`, `finEdges`) from exact vertices and outward-CCW face vertex loops.
-- **Contracts (`types.ts`)**: `DieShape`, `PolyhedronSpec`, `FaceSpec`, `FaceSlotSpec`, `VertexSpec`, `EdgeSegment`, `EdgeProfile`, `PointCutConfig`, `ShapeParameterSpec`, `NumberingPreset`, `ShapeId`.
+  - `'d4-crystal'` (`D4CrystalShape`): 4-sided crystal prism (`defaultSizeMm: 14` flat-to-flat), `bodyLengthRatio` (`0.8..2.0`) and `tipHeightRatio` (`0.2..0.9`), 8 unnumbered pyramid tip caps.
+  - `'d3-crystal'` (`D3CrystalShape`): 3-sided triangular crystal prism (`defaultSizeMm: 14` flat-to-ridge), `bodyLengthRatio` (`0.8..2.0`) and `tipHeightRatio` (`0.2..0.9`), 6 unnumbered pyramid tip caps.
+  - `'d4-shard'` (`D4ShardShape`): asymmetric 4-sided shard/teardrop (`defaultSizeMm: 16` equator width), `topTipRatio` (`0.35..1.3`) and `bottomTipRatio` (`0.9..2.4`), 4 playable elongated faces (`1..4`) and 4 unnumbered upper crown faces.
+  - `'d12-rhombic'` (`D12RhombicShape`): 12-sided rhombic dodecahedron (`defaultSizeMm: 18` face-to-face), opposite faces sum to `13`.
+  - `'d2-coin'` (`D2CoinShape`): 32-sided cylindrical coin (`defaultSizeMm: 24` diameter), `thicknessRatio` (`0.08..0.35`), 2 playable circular faces and 32 unnumbered rim planes.
+- **Builder (`polyhedronBuilder.ts`)**: `buildPolyhedronSpec(input)` constructs a validated `PolyhedronSpec` (`halfSpaces`, `vertices`, `faces`, `bounds3D`, `printOrientation`, `finEdges`) from exact vertices and outward-CCW face vertex loops, supporting `playable: false` for decorative caps/rims that belong in `halfSpaces` and topology without becoming numbered `faces`.
+- **Contracts (`types.ts`)**: `DieShape`, `PolyhedronSpec`, `FaceSpec`, `FaceSlotSpec`, `VertexSpec`, `EdgeSegment`, `EdgeProfile`, `PointCutConfig`, `ShapeParameterSpec`, `NumberingPreset`, `StandardShapeId`, `VariantShapeId`, `ShapeId`.
 
 ## Developer / Maintainer
 
