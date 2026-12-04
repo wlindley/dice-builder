@@ -8,37 +8,68 @@ import {
 import {
   createUniqueDieId,
   getDieFaceDescriptors,
-  stepFaceIndex,
+  stepOrderedFaceIndex,
 } from './faceSummary';
 
 describe('faceSummary', () => {
-  it('describes standard d6 faces and d4 multi-slot faces', () => {
+  it('returns empty descriptors for an unknown die id', () => {
+    const project = createSingleDieProject('d6-cube');
+    expect(getDieFaceDescriptors(project, 'missing-die')).toEqual([]);
+  });
+
+  it('sorts d20, d10, d100, and d4 faces numerically ascending', () => {
     const project = createStandardSetProject();
-    const d6Faces = getDieFaceDescriptors(project, 'd6-cube');
-    expect(d6Faces).toHaveLength(6);
-    expect(d6Faces[0]?.defaultText).toBe('1');
-    expect(d6Faces[0]?.displayLabel).toBe('1');
-    expect(d6Faces[0]?.hasOverride).toBe(false);
+
+    const d20Labels = getDieFaceDescriptors(project, 'd20-icosa').map((f) => f.displayLabel);
+    expect(d20Labels).toEqual(Array.from({ length: 20 }, (_, i) => String(i + 1)));
+
+    const d100Labels = getDieFaceDescriptors(project, 'd100-trap').map((f) => f.displayLabel);
+    expect(d100Labels).toEqual(['00', '10', '20', '30', '40', '50', '60', '70', '80', '90']);
+
+    const d10Labels = getDieFaceDescriptors(project, 'd10-trap').map((f) => f.displayLabel);
+    expect(d10Labels).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
 
     const d4Faces = getDieFaceDescriptors(project, 'd4-tetra');
     expect(d4Faces).toHaveLength(4);
-    expect(d4Faces[0]?.defaultText).toContain('·');
+    const d4SortedParts = d4Faces.map((f) =>
+      f.displayLabel
+        .split('·')
+        .map(Number)
+        .sort((a, b) => a - b),
+    );
+    expect(d4SortedParts).toEqual([
+      [1, 2, 3],
+      [1, 2, 4],
+      [1, 3, 4],
+      [2, 3, 4],
+    ]);
   });
 
-  it('reflects blank, custom text, and numeric face overrides', () => {
+  it('handles blank, numeric custom text, and non-numeric custom text sorting with faceIndex tie-break', () => {
     let project = createSingleDieProject('d6-cube');
     project = updateFaceOverride(project, 'd6-cube', 0, { content: { kind: 'blank' } });
-    project = updateFaceOverride(project, 'd6-cube', 1, {
-      content: { kind: 'text', value: 'CRIT' },
-    });
+    project = updateFaceOverride(project, 'd6-cube', 1, { content: { kind: 'text', value: 'CRIT' } });
     project = updateFaceOverride(project, 'd6-cube', 2, { depthMm: 1.2 });
+    project = updateFaceOverride(project, 'd6-cube', 3, { content: { kind: 'text', value: '99' } });
+    project = updateFaceOverride(project, 'd6-cube', 4, { content: { kind: 'text', value: 'ALPHA' } });
+    project = updateFaceOverride(project, 'd6-cube', 5, { content: { kind: 'text', value: 'ALPHA' } });
 
     const faces = getDieFaceDescriptors(project, 'd6-cube');
-    expect(faces[0]?.displayLabel).toBe('Blank');
-    expect(faces[0]?.hasOverride).toBe(true);
-    expect(faces[1]?.displayLabel).toBe('CRIT');
-    expect(faces[2]?.displayLabel).toBe('3');
-    expect(faces[2]?.hasOverride).toBe(true);
+    expect(faces.map((f) => [f.faceIndex, f.displayLabel, f.hasOverride])).toEqual([
+      [0, 'Blank', true],
+      [2, '3', true],
+      [3, '99', true],
+      [4, 'ALPHA', true],
+      [5, 'ALPHA', true],
+      [1, 'CRIT', true],
+    ]);
+  });
+
+  it('treats whitespace-only custom text as "Text" and sorts after numbers', () => {
+    let project = createSingleDieProject('d6-cube');
+    project = updateFaceOverride(project, 'd6-cube', 0, { content: { kind: 'text', value: '   ' } });
+    const faces = getDieFaceDescriptors(project, 'd6-cube');
+    expect(faces.map((f) => f.displayLabel)).toEqual(['2', '3', '4', '5', '6', 'Text']);
   });
 
   it('generates unique die ids when adding duplicate shapes', () => {
@@ -53,12 +84,18 @@ describe('faceSummary', () => {
     expect(createUniqueDieId(withSecond, 'd20-icosa')).toBe('d20-icosa-3');
   });
 
-  it('steps face indices circularly forward and backward', () => {
-    expect(stepFaceIndex(null, 6, 1)).toBe(0);
-    expect(stepFaceIndex(null, 6, -1)).toBe(5);
-    expect(stepFaceIndex(5, 6, 1)).toBe(0);
-    expect(stepFaceIndex(0, 6, -1)).toBe(5);
-    expect(stepFaceIndex(2, 6, 1)).toBe(3);
-    expect(stepFaceIndex(0, 0, 1)).toBeNull();
+  it('steps ordered face indices circularly forward and backward', () => {
+    const project = createSingleDieProject('d20-icosa');
+    const ordered = getDieFaceDescriptors(project, 'd20-icosa').map((f) => f.faceIndex);
+
+    expect(stepOrderedFaceIndex(null, [], 1)).toBeNull();
+    expect(stepOrderedFaceIndex(null, ordered, 1)).toBe(ordered[0]);
+    expect(stepOrderedFaceIndex(null, ordered, -1)).toBe(ordered[19]);
+    expect(stepOrderedFaceIndex(ordered[19]!, ordered, 1)).toBe(ordered[0]);
+    expect(stepOrderedFaceIndex(ordered[0]!, ordered, -1)).toBe(ordered[19]);
+    expect(stepOrderedFaceIndex(ordered[4]!, ordered, 1)).toBe(ordered[5]);
+    expect(stepOrderedFaceIndex(ordered[4]!, ordered, -1)).toBe(ordered[3]);
+    expect(stepOrderedFaceIndex(999, ordered, 1)).toBe(ordered[0]);
+    expect(stepOrderedFaceIndex(999, ordered, -1)).toBe(ordered[19]);
   });
 });
