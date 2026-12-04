@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DieBuildResult } from '../geometry';
-import type { DiceProject } from '../project';
+import { type DiceProject, resolveDieConfig } from '../project';
 import type { ProjectSession } from '../storage';
 import {
   type GeometryClient,
@@ -10,9 +10,13 @@ import {
 import { stepOrderedFaceIndex } from './faceSummary';
 import { CoalescingPreviewScheduler } from './previewScheduler';
 
+export type PreviewMode = 'master' | 'blank';
+
 interface PreviewJob {
   readonly project: DiceProject;
   readonly dieId: string;
+  readonly previewMode: PreviewMode;
+  readonly showPrintPose: boolean;
 }
 
 const AUTOSAVE_DEBOUNCE_MS = 400;
@@ -28,6 +32,8 @@ function isEditableElement(target: EventTarget | null): boolean {
 export function useWorkerPreview(
   project: DiceProject,
   activeDieId: string,
+  previewMode: PreviewMode,
+  showPrintPose: boolean,
   session: ProjectSession,
   onAppError: (msg: string) => void,
 ) {
@@ -58,25 +64,25 @@ export function useWorkerPreview(
   useEffect(() => {
     if (!geometryClient) return;
     const scheduler = new CoalescingPreviewScheduler<PreviewJob, DieBuildResult>({
-      run: (job) =>
-        geometryClient.buildDie(job.project, job.dieId, {
+      run: (job) => {
+        const resolvedDie = resolveDieConfig(job.project, job.dieId);
+        return geometryClient.buildDie(job.project, job.dieId, {
           quality: 'preview',
-          orientation: 'canonical',
-        }),
+          mode: job.previewMode,
+          orientation: job.showPrintPose ? 'print' : 'canonical',
+          includeFinSupports: job.showPrintPose && resolvedDie.finSupports.enabled,
+        });
+      },
       onStart: () => {
         setIsBuilding(true);
         setBuildError(null);
       },
-      onResult: (result) => {
-        setBuildResult(result);
-      },
+      onResult: (result) => setBuildResult(result),
       onError: (err) => {
         if (err instanceof RequestCancelledError) return;
         setBuildError(err instanceof Error ? err.message : String(err));
       },
-      onIdle: () => {
-        setIsBuilding(false);
-      },
+      onIdle: () => setIsBuilding(false),
     });
     schedulerRef.current = scheduler;
     return () => {
@@ -87,8 +93,8 @@ export function useWorkerPreview(
 
   useEffect(() => {
     if (!geometryClient || !activeDieId || !schedulerRef.current) return;
-    schedulerRef.current.enqueue({ project, dieId: activeDieId });
-  }, [geometryClient, project, activeDieId]);
+    schedulerRef.current.enqueue({ project, dieId: activeDieId, previewMode, showPrintPose });
+  }, [geometryClient, project, activeDieId, previewMode, showPrintPose]);
 
   return { geometryClient, buildResult, isBuilding, buildError };
 }
@@ -118,18 +124,10 @@ export function useWorkspaceShortcuts(cfg: KeyboardShortcutsConfig): void {
       } else if (mod && e.key.toLowerCase() === 's') {
         e.preventDefault();
         cfg.onSave(e.shiftKey);
-      } else if (
-        !mod &&
-        !isEditableElement(e.target) &&
-        (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
-      ) {
+      } else if (!mod && !isEditableElement(e.target) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault();
         cfg.onSelectFace(
-          stepOrderedFaceIndex(
-            cfg.selectedFaceIndex,
-            cfg.orderedFaceIndices,
-            e.key === 'ArrowRight' ? 1 : -1,
-          ),
+          stepOrderedFaceIndex(cfg.selectedFaceIndex, cfg.orderedFaceIndices, e.key === 'ArrowRight' ? 1 : -1),
         );
       }
     };

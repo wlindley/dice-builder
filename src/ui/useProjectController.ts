@@ -14,7 +14,8 @@ import { type ShapeId, defaultShapeRegistry } from '../shapes';
 import { BrowserProjectFilePort, IndexedDbAutoSavePort, ProjectSession } from '../storage';
 import type { NewTemplateKind, WorkspaceViewMode } from './components/Toolbar';
 import { createUniqueDieId, getDieFaceDescriptors } from './faceSummary';
-import { useWorkerPreview, useWorkspaceShortcuts } from './useWorkspaceEffects';
+import { useDieAnalysis } from './useDieAnalysis';
+import { type PreviewMode, useWorkerPreview, useWorkspaceShortcuts } from './useWorkspaceEffects';
 
 export type InspectorTab = 'set' | 'die' | 'face';
 
@@ -26,9 +27,7 @@ const TEMPLATE_BUILDERS: Readonly<Record<NewTemplateKind, () => DiceProject>> = 
 };
 
 export function useProjectController() {
-  const [history, setHistory] = useState<ProjectHistory>(
-    () => new ProjectHistory(createStandardSetProject()),
-  );
+  const [history, setHistory] = useState<ProjectHistory>(() => new ProjectHistory(createStandardSetProject()));
   const [session] = useState<ProjectSession>(
     () => new ProjectSession(new BrowserProjectFilePort(), new IndexedDbAutoSavePort(), history.current),
   );
@@ -36,6 +35,8 @@ export function useProjectController() {
   const [selectedFaceIndex, setSelectedFaceIndex] = useState<number | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('set');
   const [viewMode, setViewMode] = useState<WorkspaceViewMode>('single');
+  const [previewMode, setPreviewMode] = useState<PreviewMode>('master');
+  const [showPrintPose, setShowPrintPose] = useState(false);
   const [orthographic, setOrthographic] = useState(false);
   const [showGuides, setShowGuides] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
@@ -52,7 +53,8 @@ export function useProjectController() {
     ? null
     : (faceDescriptors.find((f) => f.faceIndex === selectedFaceIndex)?.displayLabel ?? null);
 
-  const preview = useWorkerPreview(project, activeDie.id, session, setAppError);
+  const preview = useWorkerPreview(project, activeDie.id, previewMode, showPrintPose, session, setAppError);
+  const analysisReport = useDieAnalysis(project, activeDie.id);
 
   useEffect(() => {
     let active = true;
@@ -86,9 +88,18 @@ export function useProjectController() {
   const selectFace = useCallback((faceIndex: number | null) => {
     setSelectedFaceIndex(faceIndex);
     if (faceIndex !== null) {
+      setShowPrintPose(false);
       setOrthographic(true);
       setInspectorTab('face');
     }
+  }, []);
+
+  const togglePrintPose = useCallback(() => {
+    setShowPrintPose((prev) => {
+      const next = !prev;
+      if (next) setSelectedFaceIndex(null);
+      return next;
+    });
   }, []);
 
   const openSingleDie = useCallback((dieId: string) => {
@@ -119,30 +130,20 @@ export function useProjectController() {
     }
   }, [activeDieId, commitProject, project]);
 
-  const newProject = useCallback(
-    (kind: NewTemplateKind) => replaceProject(TEMPLATE_BUILDERS[kind]()),
-    [replaceProject],
-  );
+  const newProject = useCallback((kind: NewTemplateKind) => replaceProject(TEMPLATE_BUILDERS[kind]()), [replaceProject]);
 
   const openProject = useCallback(async () => {
     try {
       const opened = await session.openProject();
-      if (opened) {
-        replaceProject(opened);
-        setSaveRevision((n) => n + 1);
-      }
-    } catch (err: unknown) {
-      setAppError(err instanceof Error ? err.message : String(err));
-    }
+      if (opened) { replaceProject(opened); setSaveRevision((n) => n + 1); }
+    } catch (err: unknown) { setAppError(err instanceof Error ? err.message : String(err)); }
   }, [replaceProject, session]);
 
   const saveProject = useCallback(async (saveAs: boolean) => {
     try {
       const saved = await session.saveProject(project, saveAs);
       if (saved) setSaveRevision((n) => n + 1);
-    } catch (err: unknown) {
-      setAppError(err instanceof Error ? err.message : String(err));
-    }
+    } catch (err: unknown) { setAppError(err instanceof Error ? err.message : String(err)); }
   }, [project, session]);
 
   const undo = useCallback(() => setHistory((h) => h.undo()), []);
@@ -160,8 +161,9 @@ export function useProjectController() {
 
   return {
     project, activeDie, activeDieId, activePointCut, selectedFaceIndex, selectedFaceLabel,
-    inspectorTab, setInspectorTab, viewMode, setViewMode, orthographic, setOrthographic,
-    showGuides, toggleGuides: () => setShowGuides((v) => !v),
+    inspectorTab, setInspectorTab, viewMode, setViewMode,
+    previewMode, setPreviewMode, showPrintPose, togglePrintPose, analysisReport,
+    orthographic, setOrthographic, showGuides, toggleGuides: () => setShowGuides((v) => !v),
     exportOpen, setExportOpen, ...preview,
     appError, clearAppError: () => setAppError(null),
     isDirty, canUndo: history.canUndo, canRedo: history.canRedo,
