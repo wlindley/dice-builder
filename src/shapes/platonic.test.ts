@@ -8,6 +8,7 @@ function assertConvexPolyhedronInvariants(
   expectedFaces: number,
   expectedVertices: number,
   expectedSizeMm: number,
+  allowedGroups: readonly string[] = ['corner'],
 ): void {
   expect(spec.faces).toHaveLength(expectedFaces);
   expect(spec.halfSpaces).toHaveLength(expectedFaces);
@@ -15,7 +16,7 @@ function assertConvexPolyhedronInvariants(
   expect(spec.allowPointCut).toBe(true);
 
   for (const v of spec.vertices) {
-    expect(v.group).toBe('corner');
+    expect(allowedGroups).toContain(v.group);
     expect(v.outwardNormal.length).toBeCloseTo(1, 7);
     for (const plane of spec.halfSpaces) {
       expect(plane.signedDistanceTo(v.position)).toBeLessThanOrEqual(1e-7);
@@ -86,20 +87,37 @@ describe('Platonic die shapes', () => {
     expect(() => shape.build(16, undefined, 'bad')).toThrow(/preset/i);
   });
 
-  it('D8OctaShape builds balanced 8-sided octahedron with non-acute 90 deg apexes', () => {
+  it('D8OctaShape builds balanced 8-sided octahedron with parametric pole stretch', () => {
     const shape = new D8OctaShape();
     expect(shape.id).toBe('d8-octa');
     expect(shape.faceCount).toBe(8);
     expect(shape.defaultSizeMm).toBe(16);
     expect(shape.hasSixAndNine).toBe(false);
+    expect(shape.parameterSpecs.map((p) => p.key)).toEqual(['stretch']);
 
-    const spec = shape.build(16);
-    assertConvexPolyhedronInvariants(spec, 8, 6, 16);
-    assertOppositeFaceSums(spec, 9);
-    for (const v of spec.vertices) {
+    const regular = shape.build(16);
+    assertConvexPolyhedronInvariants(regular, 8, 6, 16, ['pole', 'equator']);
+    assertOppositeFaceSums(regular, 9);
+    expect(regular.vertices.filter((v) => v.group === 'pole')).toHaveLength(2);
+    expect(regular.vertices.filter((v) => v.group === 'equator')).toHaveLength(4);
+    for (const v of regular.vertices) {
       expect(v.isAcuteTip).toBe(false);
     }
+
+    const elongated = shape.build(16, { stretch: 1.4 });
+    assertConvexPolyhedronInvariants(elongated, 8, 6, 16, ['pole', 'equator']);
+    assertOppositeFaceSums(elongated, 9);
+    expect(elongated.bounds3D.size.z).toBeGreaterThan(regular.bounds3D.size.z);
+    expect(elongated.bounds3D.size.x).toBeLessThan(regular.bounds3D.size.x);
+
+    const squat = shape.build(16, { stretch: 0.75 });
+    assertConvexPolyhedronInvariants(squat, 8, 6, 16, ['pole', 'equator']);
+    expect(squat.bounds3D.size.z).toBeLessThan(regular.bounds3D.size.z);
+    expect(squat.bounds3D.size.x).toBeGreaterThan(regular.bounds3D.size.x);
+
     expect(() => shape.build(-2)).toThrow(/sizeMm/i);
+    expect(() => shape.build(16, { stretch: 0.4 })).toThrow(/stretch/i);
+    expect(() => shape.build(16, { stretch: 2.0 })).toThrow(/stretch/i);
     expect(() => shape.build(16, undefined, 'bad')).toThrow(/preset/i);
   });
 

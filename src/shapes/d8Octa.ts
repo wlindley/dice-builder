@@ -6,7 +6,21 @@ import type {
   PolyhedronSpec,
   ShapeParameterSpec,
 } from './types';
-import { resolveLayoutPresetId, validateSizeMm } from './validation';
+import {
+  resolveLayoutPresetId,
+  resolveParamValue,
+  validateSizeMm,
+} from './validation';
+
+const STRETCH_PARAM_SPEC: ShapeParameterSpec = Object.freeze({
+  key: 'stretch',
+  label: 'Pole Stretch',
+  min: 0.65,
+  max: 1.65,
+  step: 0.05,
+  defaultValue: 1.0,
+  unit: 'x',
+});
 
 const D8_PRESETS: readonly NumberingPreset[] = Object.freeze([
   {
@@ -32,37 +46,54 @@ const OCTA_FACES: readonly {
   { loop: [3, 2, 0], label: '5', hintUp: new Vec3(0, 0, -1) },
 ];
 
-function createOctaVertices(sizeMm: number): readonly Vec3[] {
-  // Face plane x + y + z = R has inradius R / sqrt(3), so R = sizeMm * sqrt(3) / 2.
-  const r = sizeMm * Math.sqrt(3) * 0.5;
+function createOctaVertices(sizeMm: number, stretch: number): readonly Vec3[] {
+  // Plane x/r + y/r + z/h = 1 with h = stretch * r has inradius r*s / sqrt(2*s^2 + 1).
+  const inradius = sizeMm * 0.5;
+  const h = inradius * Math.sqrt(2 * stretch * stretch + 1);
+  const r = h / stretch;
   return [
-    new Vec3(0, 0, -r),
+    new Vec3(0, 0, -h),
     new Vec3(r, 0, 0),
     new Vec3(0, r, 0),
     new Vec3(-r, 0, 0),
     new Vec3(0, -r, 0),
-    new Vec3(0, 0, r),
+    new Vec3(0, 0, h),
   ];
 }
 
-/** Regular octahedral d8 die sized by face-to-face width. */
+function triangleIncenter(a: Vec3, b: Vec3, c: Vec3): Vec3 {
+  const lenA = b.distanceTo(c);
+  const lenB = a.distanceTo(c);
+  const lenC = a.distanceTo(b);
+  const invPerimeter = 1 / (lenA + lenB + lenC);
+  return a
+    .scale(lenA)
+    .add(b.scale(lenB))
+    .add(c.scale(lenC))
+    .scale(invPerimeter);
+}
+
+/** Octahedral d8 die sized by face-to-face width with parametric pole stretch. */
 export class D8OctaShape implements DieShape {
   public readonly id = 'd8-octa' as const;
   public readonly displayName = 'D8 Octahedron';
   public readonly faceCount = 8;
   public readonly defaultSizeMm = 16;
   public readonly hasSixAndNine = false;
-  public readonly parameterSpecs: readonly ShapeParameterSpec[] = Object.freeze([]);
+  public readonly parameterSpecs: readonly ShapeParameterSpec[] = Object.freeze([
+    STRETCH_PARAM_SPEC,
+  ]);
   public readonly layoutPresets: readonly NumberingPreset[] = D8_PRESETS;
 
   public build(
     sizeMm: number,
-    _params?: Readonly<Record<string, number>>,
+    params?: Readonly<Record<string, number>>,
     layoutPresetId?: string,
   ): PolyhedronSpec {
     validateSizeMm(sizeMm);
     resolveLayoutPresetId(this.layoutPresets, layoutPresetId);
-    const vertices = createOctaVertices(sizeMm);
+    const stretch = resolveParamValue(STRETCH_PARAM_SPEC, params);
+    const vertices = createOctaVertices(sizeMm, stretch);
 
     return buildPolyhedronSpec({
       shapeId: this.id,
@@ -72,7 +103,14 @@ export class D8OctaShape implements DieShape {
         vertexIndices: f.loop,
         defaultValue: f.label,
         hintUp: f.hintUp,
+        frameOrigin: triangleIncenter(
+          vertices[f.loop[0]]!,
+          vertices[f.loop[1]]!,
+          vertices[f.loop[2]]!,
+        ),
       })),
+      printTipVertexIndex: 0,
+      vertexGroups: vertices.map((_, idx) => (idx === 0 || idx === 5 ? 'pole' : 'equator')),
     });
   }
 }
